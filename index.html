@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
@@ -19,7 +19,7 @@
 </head>
 <body data-theme="green">
   <div id="app">
-    <header id="hud" role="button" aria-label="Aktuelle Mission anzeigen">
+    <header id="hud" role="button" aria-label="Show current mission">
       <div class="logo">HACK<span>TERM</span></div>
       <div class="hud-mid">
         <div class="hud-row"><span id="rank">Script Kiddie</span><span id="xp">0 XP</span></div>
@@ -28,18 +28,18 @@
       <div id="mnum" class="hud-mission">01/26</div>
     </header>
 
-    <main id="term" aria-live="polite">
+    <main id="term">
       <div id="out"></div>
-      <div id="line"><span id="prompt"></span><input id="cmd" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Befehl eingeben"></div>
+      <div id="line"><span id="prompt"></span><input id="cmd" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Enter a command"></div>
     </main>
 
-    <nav id="keys" aria-label="Sondertasten">
+    <nav id="keys" aria-label="Special keys">
       <button data-k="tab">TAB</button>
-      <button data-k="sym" id="sym" aria-label="Weitere Zeichen" aria-pressed="false">#+=</button>
-      <button data-k="up" aria-label="Verlauf zurueck">↑</button>
-      <button data-k="down" aria-label="Verlauf vor">↓</button>
-      <button data-k="left" aria-label="Cursor links">←</button>
-      <button data-k="right" aria-label="Cursor rechts">→</button>
+      <button data-k="sym" id="sym" aria-label="More symbols" aria-pressed="false">#+=</button>
+      <button data-k="up" aria-label="History back">↑</button>
+      <button data-k="down" aria-label="History forward">↓</button>
+      <button data-k="left" aria-label="Cursor left">←</button>
+      <button data-k="right" aria-label="Cursor right">→</button>
       <button data-i="|">|</button>
       <button data-i=">">&gt;</button>
       <button data-i="-">-</button>
@@ -75,14 +75,14 @@
     <textarea id="ed-text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
     <div id="ed-msg"></div>
     <div class="ed-foot" id="ed-foot">
-      <button data-e="save"><b>^O</b> Speichern</button>
-      <button data-e="exit"><b>^X</b> Beenden</button>
+      <button data-e="save"><b>^O</b> Write Out</button>
+      <button data-e="exit"><b>^X</b> Exit</button>
     </div>
     <div class="ed-foot" id="ed-ask" hidden>
-      <span>Änderungen speichern?</span>
-      <button data-e="yes"><b>J</b> Ja</button>
-      <button data-e="no"><b>N</b> Nein</button>
-      <button data-e="cancel"><b>^C</b> Abbruch</button>
+      <span>Save modified buffer?</span>
+      <button data-e="yes"><b>Y</b> Yes</button>
+      <button data-e="no"><b>N</b> No</button>
+      <button data-e="cancel"><b>^C</b> Cancel</button>
     </div>
   </div>
 
@@ -90,6 +90,7 @@
   <div id="banner" hidden></div>
   <div id="toasts"></div>
   <div class="crt" aria-hidden="true"></div>
+  <div id="sr" class="sr-only" role="status" aria-live="polite"></div>
 
   <script type="module" src="js/app.js"></script>
 </body>

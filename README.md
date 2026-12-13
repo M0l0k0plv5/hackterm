@@ -3,6 +3,11 @@
 Learn Linux/Unix commands on your iPhone in a simulated hacker terminal.
 Pure HTML/CSS/JavaScript web app (PWA), no build step and no dependencies.
 
+**Play it: <https://m0l0k0plv5.github.io/hackterm/>** - on an iPhone, tap Share → *Add to Home Screen*
+for fullscreen, offline use and a save that Safari doesn't clear.
+
+<img src="docs/iphone.png" alt="HackTerm on an iPhone: a completed mission and the cheat sheet" width="320">
+
 ## Features
 
 - **Real shell semantics**: pipes `|`, redirections `> >> < 2> 2>&1 &>`, `&& || ;`,
@@ -33,11 +38,17 @@ Pure HTML/CSS/JavaScript web app (PWA), no build step and no dependencies.
   root flag, then scanning back, automating and locking the attacker out, finally a scripting toolkit), XP, 9 ranks, 14 achievements, `hint`, `stats`, `missions`.
 - **Learning mode**: typical mistakes get a concrete tip right in the terminal: typos (`grpe` -> grep), Windows
   commands (`dir`, `ipconfig`), `cd` into a file, missing `./` or `chmod +x`, `x = 5`, `[-f x]`, misspelt paths,
-  missing permissions. Generic tips stop after three showings; `tipps aus` turns it off. `spick` shows a cheat sheet
+  missing permissions. Generic tips stop after three showings; `tips off` turns it off. `cheat` shows a cheat sheet
   of every chapter reached so far.
-- **Hacker look**: CRT scanlines, glow, boot sequence, `cmatrix`, themes (`theme amber|cyan|red|mono`).
+- **Progress that survives**: the save is stored locally and the browser is asked to keep it. `backup` prints your
+  progress as a short code (and copies it), `restore CODE` brings it back on another device. Missions are saved by id,
+  so new missions can be added without breaking existing saves.
+- **Hacker look**: CRT scanlines, glow, boot sequence, `cmatrix`, themes (`theme amber|cyan|red|mono`),
+  text size (`font small|medium|large|10-20`). Text wraps at word boundaries, and the logo adapts to narrow screens.
 - **iPhone**: special-key bar (TAB, arrows, `| > ~ * $` ..., plus a `#+=` set with `${} [@] { } [ ] ( ) ; # % =` that wraps a selection in pairs), keyboard-aware layout, safe areas,
-  "Add to Home Screen" for fullscreen and offline use (service worker).
+  "Add to Home Screen" for fullscreen and offline use. The service worker serves the cached app first and updates it
+  in the background, so it starts instantly even on a bad connection.
+- **Screen readers**: only the output of each command is announced, not the boot sequence or old output.
 
 ## Run
 

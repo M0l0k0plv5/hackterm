@@ -139,7 +139,7 @@ t('wc stdin', 'cat downloads/numbers.txt | wc', '      6       6      18\n');
 t('grep', 'grep -c Failed logs/auth.log', '7\n');
 t('grep -n', 'grep -n date downloads/words.txt', '7:date\n');
 t('grep -i -v', 'grep -iv A downloads/words.txt', 'cherry\n');
-t('grep -r', 'grep -r patchen documents', 'documents/todo.txt:server patchen\ndocuments/todo.txt:server patchen\n');
+t('grep -r', 'grep -r patch documents', 'documents/todo.txt:patch server\ndocuments/todo.txt:patch server\n');
 t('grep -l', 'grep -rl Failed .', './logs/auth.log\n');
 t('grep -E', "grep -E '^(a|d)' downloads/words.txt | sort -u", 'apple\ndate\n');
 t('grep BRE', "grep 'a\\|d' downloads/numbers.txt; grep -c 'an\\+a' downloads/words.txt", '2\n', { });
@@ -352,7 +352,7 @@ t('netstat hidden', 'netstat -tlnp | grep :22', /LISTEN\s+-\n$/);
 t('netstat root', 'sudo netstat -tlnp | grep :22', /811\/sshd\n$/);
 t('netstat kill', 'kill 1337; netstat -tn | grep -c 3333', '0\n', { code: 1 });
 t('lsof -i', 'lsof -i | tail -n 1', /^xmrig\s+1337\s+hacker\s+12u\s+IPv4.*darknode\.local:dec-notes \(ESTABLISHED\)$/m);
-t('grep -A', 'grep -A1 Neo documents/contacts.csv', 'Neo,the_one,Hamburg\nMorpheus,morph,Koeln\n');
+t('grep -A', 'grep -A1 Neo documents/contacts.csv', 'Neo,the_one,Hamburg\nMorpheus,morph,Cologne\n');
 t('grep -C sep', 'seq 10 | grep -C1 -E "3|8"', '2\n3\n4\n--\n7\n8\n9\n');
 t('grep -B -n', 'grep -n -B1 date downloads/words.txt', '6-apple\n7:date\n');
 t('grep -C merge', 'seq 5 | grep -C1 -E "2|4"', '1\n2\n3\n4\n5\n');
@@ -391,9 +391,9 @@ t('shift', 'f() { shift; echo "$@"; }; f a b c', 'b c\n');
 t('unset -f', 'f() { echo hi; }; unset -f f; f', /f: command not found/, { err: true, code: 127 });
 t('read pipe', 'echo "Neo 42 extra" | { read name rest; echo "$name|$rest"; }', 'Neo|42 extra\n');
 t('read REPLY', 'echo "  x  " | { read -r; echo "[$REPLY]"; }', '[  x  ]\n');
-t('read tty', 'read x', /kann nicht auf Tastatureingaben warten/, { err: true, code: 1 });
-t('while read', 'while read -r l; do echo ">$l"; done < documents/todo.txt | head -n 2', '>milch kaufen\n>server patchen\n');
-t('while read IFS', 'while IFS=, read -r n a c; do echo $c; done < documents/contacts.csv | tail -n 1', 'Muenchen\n');
+t('read tty', 'read x', /cannot wait for keyboard input/, { err: true, code: 1 });
+t('while read', 'while read -r l; do echo ">$l"; done < documents/todo.txt | head -n 2', '>buy milk\n>patch server\n');
+t('while read IFS', 'while IFS=, read -r n a c; do echo $c; done < documents/contacts.csv | tail -n 1', 'Munich\n');
 t('while read pipe', 'grep Failed logs/auth.log | while read m d t rest; do echo $t; done | head -n 1', '08:20:11\n');
 t('while cat rest', 'printf "1\\n2\\n3\\n" | while read a; do cat; done', '2\n3\n');
 t('heredoc', 'cat <<EOF\nHallo $USER\n$(echo cmd)\nEOF', 'Hallo hacker\ncmd\n');
@@ -418,7 +418,7 @@ t('comment', 'echo a # kommentar\necho b', 'a\nb\n');
 t('syntax fi', 'fi', "bash: syntax error near unexpected token `fi'\n", { err: true, code: 2 });
 t('syntax done', 'for i in 1; do echo; done done', /syntax error/, { err: true, code: 2 });
 t('keyword quoted', '"if"', /if: command not found/, { err: true, code: 127 });
-t('loop limit', 'while true; do :; done', /mehr als 10000 Schleifendurchlaeufe/, { err: true, code: 130 });
+t('loop limit', 'while true; do :; done', /more than 10000 loop iterations/, { err: true, code: 130 });
 t('loop limit pipe', 'while true; do echo y; done | head -n 2', 'y\ny\n');
 t('recursion limit', 'f() { f; }; f', /maximum function nesting level exceeded/, { err: true, code: 130 });
 {
@@ -456,7 +456,7 @@ t('recursion limit', 'f() { f; }; f', /maximum function nesting level exceeded/,
   else { fail++; console.log('FAIL interactive loop', JSON.stringify([a.run, b.run, c.out, sh.history.at(-1)])); }
 }
 t('grep multi -e', 'seq 10 | grep -e 3 -e 8', '3\n8\n');
-t('grep -ie', 'grep -ie neo -e TANK documents/contacts.csv', 'Neo,the_one,Hamburg\nTank,operator,Muenchen\n');
+t('grep -ie', 'grep -ie neo -e TANK documents/contacts.csv', 'Neo,the_one,Hamburg\nTank,operator,Munich\n');
 
 // --- parameter expansion, arrays and the newer builtins ---
 t('trim suffix/prefix', 'f=a.tar.gz; echo ${f%.gz} ${f%%.*} ${f#*.} ${f##*.}', 'a.tar a tar.gz gz\n');
@@ -504,7 +504,7 @@ t('getopts', 'f() { while getopts "vf:" o; do echo "$o ${OPTARG-}"; done; shift 
 t('getopts bad option', 'f() { getopts "a" o; echo $o; }; f -z', '?\n');
 t('ERR trap', "f() { trap 'echo ERR $?' ERR; false; echo nach; }; f", 'ERR 1\nnach\n');
 t('kill $$ runs trap', "trap 'echo got USR1' USR1; kill -USR1 $$; kill -s USR1 $$; trap '' TERM; kill $$; echo alive", 'got USR1\ngot USR1\nalive\n');
-t('kill $$ KILL', 'kill -9 $$', /nicht abschiessen/, { err: true });
+t('kill $$ KILL', 'kill -9 $$', /cannot be killed/, { err: true });
 t('kill job spec', 'true & kill %1; kill %7', /^\[1\] \d+\nbash: kill: \(\d+\) - No such process\nbash: kill: %7: no such job\n$/, { err: true });
 t('kill bad signal', 'kill -FOO 1337', 'bash: kill: FOO: invalid signal specification\n', { err: true });
 t('kill normal pid still works', 'kill -9 1337; ps aux | grep -c xmrig', '0\n');
@@ -556,17 +556,17 @@ t('declare -f source', 'f() { echo $1; }; declare -f f', 'f () { echo $1; }\n');
 const first = MISSIONS.findIndex(m => m.ch === 6);
 const cases = [
   [0, 'ls logs', false], [0, 'for f in logs/*.log; do basename $f .log; done', false], [0, 'for f in logs/*.log; do basename ${f%.log}; done', true],
-  [1, 'ziele=(localhost darknode.local example.com)', false], [1, 'ziele=(localhost darknode.local example.com box); echo ${#ziele[@]}', true],
+  [1, 'targets=(localhost darknode.local example.com)', false], [1, 'targets=(localhost darknode.local example.com box); echo ${#targets[@]}', true],
   [2, 'for z in localhost darknode.local example.com; do nc -zv $z 22; done', false],
   [3, 'wc -l logs/auth.log; tail -1 logs/auth.log', false], [3, 'readarray z < logs/auth.log; echo ${#z[@]} "${z[@]: -1}"', true],
   [4, 'nmap -p 22 darknode.local', false],
-  [5, "bash -c \"trap 'echo bye' EXIT; touch /tmp/spur\"", false],
+  [5, "bash -c \"trap 'echo bye' EXIT; touch /tmp/trace\"", false],
   [6, "bash -c 'set -euo pipefail; echo ok'", false], [6, "set -euo pipefail; echo $NIX", false],
-  [7, 'echo "Ziele: x" > report.txt', false], [7, 'printf "Ziele: %s\\nAngriffe: 3\\n" "${ziele[*]}" > report.txt', false],
+  [7, 'echo "Targets: x" > report.txt', false], [7, 'printf "Targets: %s\\nAttacks: 3\\n" "${targets[*]}" > report.txt', false],
 ];
   for (const [k, line, want] of cases) {
     const sh = mk();
-    exec(sh, 'ziele=(localhost darknode.local example.com)');
+    exec(sh, 'targets=(localhost darknode.local example.com)');
     const g = new Game({ idx: first + k });
     const got = g.afterRun(sh, exec(sh, line).run).some(e => e.type === 'mission');
     if (got === want) pass++; else { fail++; console.log(`FAIL mission check "${MISSIONS[first + k].title}": ${line} -> ${got}`); }
@@ -576,10 +576,10 @@ const cases = [
 // --- learning mode tips ---
 {
   const tipCases = [
-    ['grpe Failed logs/auth.log', 'Meintest du grep?'], ['Ls', /Gross- und Kleinschreibung.*ls$/], ['dir', /Windows-Befehl.*ls -l/],
-    ['cd..', /Leerzeichen: cd \.\.$/], ['cd readme.txt', /Datei, kein Ordner.*cat readme.txt/], ['cat logs', /ist ein Ordner/],
-    ['cat redme.txt', 'Meintest du readme.txt?'], ['cat logs/Auth.log', 'Meintest du logs/auth.log?'], ['rm logs', /rm -r logs/],
-    ['x = 5', /x=5$/], ['[-f x]', /Leerzeichen drumherum/], ['touch t.sh; ./t.sh', /chmod \+x t\.sh/], ['echo "abc', /wartet auf den Rest/],
+    ['grpe Failed logs/auth.log', 'Did you mean grep?'], ['Ls', /case-sensitive.*ls$/], ['dir', /Windows command.*ls -l/],
+    ['cd..', /space between them: cd \.\.$/], ['cd readme.txt', /a file, not a directory.*cat readme.txt/], ['cat logs', /is a directory/],
+    ['cat redme.txt', 'Did you mean readme.txt?'], ['cat logs/Auth.log', 'Did you mean logs/auth.log?'], ['rm logs', /rm -r logs/],
+    ['x = 5', /x=5$/], ['[-f x]', /needs spaces around it/], ['touch t.sh; ./t.sh', /chmod \+x t\.sh/], ['echo "abc', /waiting for the rest/],
     ['ls', null], ['grep -c Failed logs/auth.log', null],
   ];
   for (const [line, want] of tipCases) {
@@ -590,12 +590,12 @@ const cases = [
     const ok = want === null ? got === null : typeof want === 'string' ? got === want : want.test(got ?? '');
     if (ok) pass++; else { fail++; console.log(`FAIL tip for ${line}: ${JSON.stringify(got)}`); }
   }
-  // Generic tips stop after a few showings; tipps aus silences everything; sudo tip waits while a mission teaches sudo.
+  // Generic tips stop after a few showings; tips off silences everything; sudo tip waits while a mission teaches sudo.
   const sh = mk();
   sh.game = new Game({ idx: MISSIONS.length });
   const count = () => sh.game.afterRun(sh, exec(sh, 'asdfgh').run).filter(e => e.type === 'tip').length;
   const shown = [1, 2, 3, 4, 5].map(count).reduce((a, b) => a + b);
-  exec(sh, 'tipps aus');
+  exec(sh, 'tips off');
   const typo = sh.game.afterRun(sh, exec(sh, 'grpe x').run).filter(e => e.type === 'tip').length;
   const sudoIdx = MISSIONS.findIndex(m => m.hint.startsWith('sudo cat /etc/shadow'));
   const sh2 = mk();
@@ -608,11 +608,11 @@ const cases = [
 {
   const sh = mk();
   sh.game = new Game({ idx: 15 });
-  const all = exec(sh, 'spick').out, locked = exec(sh, 'spick 7').out, bad = exec(sh, 'spick 9');
-  const ok = all.includes('Kapitel 3: Lesen & Suchen') && !all.includes('Kapitel 4') && /gesperrt/.test(locked) && bad.code === 2;
+  const all = exec(sh, 'cheat').out, locked = exec(sh, 'cheat 7').out, bad = exec(sh, 'cheat 9');
+  const ok = all.includes('Chapter 3: Reading & Searching') && !all.includes('Chapter 4') && /locked/.test(locked) && bad.code === 2;
   sh.game = new Game({ idx: MISSIONS.length });
   const done = exec(sh, 'cheat 7').out;
-  if (ok && done.includes('set -euo pipefail')) pass++; else { fail++; console.log('FAIL spick', JSON.stringify(all), locked, done); }
+  if (ok && done.includes('set -euo pipefail')) pass++; else { fail++; console.log('FAIL cheat', JSON.stringify(all), locked, done); }
 }
 
 // --- full mission walkthrough using each mission's hint solution ---
@@ -629,16 +629,16 @@ const cases = [
     "cut -d' ' -f1 logs/access.log | sort | uniq -c | sort -nr", 'base64 -d downloads/payload.b64',
     'chmod +x tools/scan.sh', 'sudo cat /etc/shadow', 'kill 1337', 'sudo cat /root/flag.txt',
     'ss -tulpn', 'nmap -sV darknode.local', 'for h in localhost darknode.local example.com; do ping -c 1 $h; done',
-    'if [ -f /var/backups/master.key ]; then echo GEFAEHRDET; else echo SICHER; fi',
-    'grep Failed logs/auth.log | while read monat tag zeit rest; do echo $zeit; done',
+    'if [ -f /var/backups/master.key ]; then echo EXPOSED; else echo SAFE; fi',
+    'grep Failed logs/auth.log | while read month day time rest; do echo $time; done',
     'portscan() { nmap "$1"; }; portscan darknode.local', 'sha256sum tools/scan.sh > tools.sha256 && sha256sum -c tools.sha256',
     'echo "*/5 * * * * $HOME/tools/scan.sh" > job.txt && crontab job.txt && crontab -l', 'sudo systemctl stop nginx && ss -tln',
-    'for f in logs/*.log; do n=${f##*/}; echo ${n%.log}; done', 'ziele=(localhost darknode.local example.com); echo ${#ziele[@]}',
-    'for z in "${ziele[@]}"; do nc -zv $z 22; done', 'mapfile -t zeilen < logs/auth.log; echo ${#zeilen[@]}; echo "${zeilen[-1]}"',
+    'for f in logs/*.log; do n=${f##*/}; echo ${n%.log}; done', 'targets=(localhost darknode.local example.com); echo ${#targets[@]}',
+    'for t in "${targets[@]}"; do nc -zv $t 22; done', 'mapfile -t lines < logs/auth.log; echo ${#lines[@]}; echo "${lines[-1]}"',
     'scan() { local OPTIND p=80; while getopts "p:" o; do p=$OPTARG; done; shift $((OPTIND-1)); nmap -p $p "$1"; }; scan -p 22 darknode.local',
-    `bash -c "trap 'rm -f /tmp/spur; echo aufgeraeumt' EXIT; touch /tmp/spur; ls /tmp"`,
-    `bash -c 'set -euo pipefail; echo start; echo $NICHTDA; echo NIE'`,
-    '{ echo "Ziele: ${ziele[*]}"; echo "Angriffe: $(grep -c Failed logs/auth.log)"; } > report.txt; cat report.txt',
+    `bash -c "trap 'rm -f /tmp/trace; echo cleaned up' EXIT; touch /tmp/trace; ls /tmp"`,
+    `bash -c 'set -euo pipefail; echo start; echo $NOTSET; echo NEVER'`,
+    '{ echo "Targets: ${targets[*]}"; echo "Attacks: $(grep -c Failed logs/auth.log)"; } > report.txt; cat report.txt',
   ];
   let ok = solutions.length === MISSIONS.length;
   solutions.forEach((line, i) => {
@@ -653,6 +653,60 @@ const cases = [
   if (ok) pass++; else fail++;
   console.log(`walkthrough: xp=${g.s.xp} rank=${g.rank().name} ach=${g.s.ach.join(',')}`);
   exec(sh, './tools/scan.sh');
+}
+
+// --- saves keep the mission by id; backup codes restore progress ---
+{
+  const ids = new Set(MISSIONS.map(m => m.id));
+  let ok = ids.size === MISSIONS.length && MISSIONS.every(m => typeof m.id === 'string' && m.id);
+  // An old save with only a position gets the id of that mission.
+  const old = new Game({ idx: 5, xp: 180 });
+  ok = ok && old.s.mid === MISSIONS[5].id;
+  // The id wins over a stale position (e.g. a mission was inserted before it).
+  const moved = new Game({ idx: 2, mid: MISSIONS[7].id });
+  ok = ok && moved.s.idx === 7;
+  const done = new Game({ idx: 3, mid: null });
+  ok = ok && done.mission === null;
+  const unknown = new Game({ idx: 4, mid: 'gone' });
+  ok = ok && unknown.s.idx === 4;
+  // Round trip through a backup code, with a fresh game.
+  const g = new Game({ idx: 12, xp: 777, ach: ['pipe', 'man'], cmds: 42, used: ['ls', 'cd'], tips: false });
+  const code = g.backupCode();
+  const fresh = new Game();
+  fresh.restoreCode(code);
+  ok = ok && /^HT1:/.test(code) && fresh.s.idx === 12 && fresh.s.mid === MISSIONS[12].id && fresh.s.xp === 777
+    && fresh.s.ach.join() === 'pipe,man' && fresh.s.cmds === 42 && fresh.s.tips === false;
+  // Bad codes are rejected and change nothing.
+  const bad = ['HT1:@@@', 'nonsense', 'HT1:' + Buffer.from('{"v":1,"mid":"nope"}').toString('base64'),
+    'HT1:' + Buffer.from('{"v":2}').toString('base64')];
+  for (const c of bad) {
+    try { fresh.restoreCode(c); ok = false; } catch { /* expected */ }
+  }
+  ok = ok && fresh.s.xp === 777;
+  // Hostile values are clamped or dropped.
+  const evil = new Game();
+  evil.restoreCode('HT1:' + Buffer.from(JSON.stringify({ v: 1, xp: -5, mid: MISSIONS[1].id, ach: ['pipe', '__proto__', 'fake'], cmds: 1e20, dirs: 'x' })).toString('base64'));
+  ok = ok && evil.s.xp === 0 && evil.s.ach.join() === 'pipe' && evil.s.cmds === 1e9 && Array.isArray(evil.s.dirs);
+  // The commands themselves.
+  const sh = mk();
+  sh.game = new Game({ idx: 9, xp: 300 });
+  const out = exec(sh, 'backup').out;
+  const shown = /HT1:[A-Za-z0-9+/=]+/.exec(out)?.[0];
+  const sh2 = mk();
+  const r = exec(sh2, `restore ${shown}`);
+  ok = ok && sh.request?.type === 'backup' && r.code === 0 && sh2.game.s.idx === 9 && sh2.game.s.xp === 300
+    && exec(sh2, 'restore HT1:xyz').code === 1;
+  if (ok) pass++; else { fail++; console.log('FAIL backup/restore or mission ids'); }
+}
+
+// --- font size command ---
+{
+  const sh = mk();
+  const cases = [['font small', 12], ['font 13', 13], ['font reset', null], ['font large', 16]];
+  let ok = cases.every(([line, size]) => { sh.request = null; exec(sh, line); return sh.request?.type === 'font' && sh.request.size === size; });
+  sh.request = null;
+  ok = ok && exec(sh, 'font 99').code === 2 && exec(sh, 'font huge').code === 2 && sh.request === null;
+  if (ok) pass++; else { fail++; console.log('FAIL font'); }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

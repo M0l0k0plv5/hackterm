@@ -14,8 +14,16 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ shell: sh.serialize(), game: game.s, theme: document.body.dataset.theme }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ shell: sh.serialize(), game: game.s, theme: document.body.dataset.theme, font: fontSize }));
   } catch { /* storage unavailable or full */ }
+}
+
+const FONT_MIN = 10, FONT_MAX = 20;
+let fontSize = null; // null = default size from the stylesheet
+function applyFont(px) {
+  fontSize = Number.isInteger(px) && px >= FONT_MIN && px <= FONT_MAX ? px : null;
+  if (fontSize) document.documentElement.style.setProperty('--term-fs', `${fontSize}px`);
+  else document.documentElement.style.removeProperty('--term-fs');
 }
 
 const saved = load();
@@ -23,6 +31,10 @@ const game = new Game(saved?.game);
 const sh = new Shell(saved?.shell);
 sh.game = game;
 if (saved?.theme) document.body.dataset.theme = saved.theme;
+applyFont(saved?.font);
+
+// Ask the browser not to evict the save (Safari clears storage of sites unused for a week otherwise).
+try { navigator.storage?.persist?.().catch(() => {}); } catch { /* unsupported */ }
 
 // ---------- ANSI -> HTML ----------
 const COLORS = { 31: 'red', 32: 'green', 33: 'yellow', 34: 'blue', 35: 'magenta', 36: 'cyan', 90: 'gray', 37: '', 39: '' };
@@ -49,8 +61,18 @@ function ansiToHtml(text) {
   return html;
 }
 
+// Screen readers get the output of each command through a separate live region,
+// so the boot sequence and old output are not read out again.
+let spoken = null;
+const stripAnsi = t => t.replace(/\x1b\[[\d;]*m/g, '');
+function announce(text) {
+  const t = stripAnsi(text).trim();
+  if (t) $('sr').textContent = t.length > 1500 ? t.slice(0, 1500) + ' ...' : t;
+}
+
 function print(text, cls) {
   if (!text) return;
+  if (spoken !== null && cls !== 'cmdline') spoken += text;
   const span = document.createElement('span');
   if (cls) span.className = cls;
   span.innerHTML = ansiToHtml(text);
@@ -71,7 +93,7 @@ function updateHud() {
   $('rank').textContent = r.name;
   $('xp').textContent = r.next ? `${game.s.xp} / ${r.next} XP` : `${game.s.xp} XP`;
   $('xpbar').style.width = `${Math.round(r.progress * 100)}%`;
-  $('mnum').textContent = game.mission ? `${String(game.s.idx + 1).padStart(2, '0')}/${MISSIONS.length}` : 'FREI';
+  $('mnum').textContent = game.mission ? `${String(game.s.idx + 1).padStart(2, '0')}/${MISSIONS.length}` : 'FREE';
 }
 function renderPrompt() {
   ansi = { b: false, c: '', inv: false };
@@ -80,12 +102,13 @@ function renderPrompt() {
 
 // ---------- terminal width ----------
 function measureCols() {
+  // Measured in the normal text flow, so it matches real output even if the browser scales text.
   const probe = document.createElement('span');
-  probe.textContent = 'M'.repeat(50);
+  probe.textContent = 'M'.repeat(20);
   probe.style.visibility = 'hidden';
-  probe.style.position = 'absolute';
+  probe.style.whiteSpace = 'nowrap';
   out.appendChild(probe);
-  const w = probe.getBoundingClientRect().width / 50;
+  const w = probe.getBoundingClientRect().width / 20;
   probe.remove();
   const avail = term.clientWidth - 24;
   sh.cols = Math.max(20, Math.floor(avail / (w || 8)));
@@ -131,7 +154,7 @@ function showEvents(events) {
       haptic();
       banner(e.mission.finale || (e.next ? 'MISSION COMPLETE' : 'SYSTEM PWNED'), e.mission.title, e.mission.xp);
     } else if (e.type === 'ach') toast(`🏆 ${e.ach.name} - ${e.ach.desc}`);
-    else if (e.type === 'rank') banner('RANG-AUFSTIEG', e.rank.toUpperCase());
+    else if (e.type === 'rank') banner('RANK UP', e.rank.toUpperCase());
   }
   if (events.length) print('\n');
 }
@@ -185,7 +208,7 @@ function openEditor(req) {
   ed.original = req.text;
   $('ed-name').textContent = req.name;
   $('ed-mod').textContent = '';
-  $('ed-msg').innerHTML = req.text ? '' : '<span>[ Neue Datei ]</span>';
+  $('ed-msg').innerHTML = req.text ? '' : '<span>[ New File ]</span>';
   $('ed-text').value = req.text;
   $('ed-foot').hidden = false;
   $('ed-ask').hidden = true;
@@ -202,11 +225,11 @@ function editorSave() {
     ed.original = text;
     $('ed-mod').textContent = '';
     const n = text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0;
-    $('ed-msg').innerHTML = `<span>[ ${n} Zeile${n === 1 ? '' : 'n'} geschrieben ]</span>`;
+    $('ed-msg').innerHTML = `<span>[ Wrote ${n} line${n === 1 ? '' : 's'} ]</span>`;
     save();
     return true;
   } catch (e) {
-    $('ed-msg').innerHTML = `<span>[ Fehler beim Schreiben von ${esc(ed.req.name)}: ${esc(e.message)} ]</span>`;
+    $('ed-msg').innerHTML = `<span>[ Error writing ${esc(ed.req.name)}: ${esc(e.message)} ]</span>`;
     return false;
   } finally {
     sh.fs.user = prev;
@@ -237,7 +260,7 @@ $('editor').addEventListener('pointerdown', e => {
   e.preventDefault();
   editorAction(b.dataset.e);
 });
-$('ed-text').addEventListener('input', () => { $('ed-mod').textContent = 'Geändert'; $('ed-msg').innerHTML = ''; });
+$('ed-text').addEventListener('input', () => { $('ed-mod').textContent = 'Modified'; $('ed-msg').innerHTML = ''; });
 $('ed-text').addEventListener('keydown', e => {
   if (!e.ctrlKey) return;
   const k = e.key.toLowerCase();
@@ -279,21 +302,30 @@ const BOOT = [
   'box login: hacker',
   'Password: ********',
 ];
+// Wide logo for tablets and desktops, a stacked one for phones in portrait.
+const LOGO_WIDE = ["  _   _            _    _____", " | | | | __ _  ___| | _|_   _|__ _ __ _ __ ___", " | |_| |/ _` |/ __| |/ / | |/ _ \\ '__| '_ ` _ \\", " |  _  | (_| | (__|   <  | |  __/ |  | | | | | |", " |_| |_|\\__,_|\\___|_|\\_\\ |_|\\___|_|  |_| |_| |_|"].join('\n');
+const LOGO_NARROW = ["  _  _   _   ___ _  __", " | || | /_\\ / __| |/ /", " | __ |/ _ \\ (__| ' <", " |_||_/_/ \\_\\___|_|\\_\\", "  _____ ___ ___ __  __", " |_   _| __| _ \\  \\/  |", "   | | | _||   / |\\/| |", "   |_| |___|_|_\\_|  |_|"].join('\n');
+function logoFor(cols) {
+  const wide = Math.max(...LOGO_WIDE.split('\n').map(l => l.length));
+  return cols >= wide ? LOGO_WIDE : LOGO_NARROW;
+}
+
 function welcome(restored) {
-  if (restored) print(`\x1b[90m[ Sitzung wiederhergestellt · Rang: ${game.rank().name} · ${game.s.xp} XP ]\x1b[0m\n\n`);
+  if (restored) print(`\x1b[90m[ Session restored · Rank: ${game.rank().name} · ${game.s.xp} XP ]\x1b[0m\n\n`);
   else {
-    print('\n\x1b[1;32m  _   _            _    _____\n | | | | __ _  ___| | _|_   _|__ _ __ _ __ ___\n | |_| |/ _` |/ __| |/ / | |/ _ \\ \'__| \'_ ` _ \\\n |  _  | (_| | (__|   <  | |  __/ |  | | | | | |\n |_| |_|\\__,_|\\___|_|\\_\\ |_|\\___|_|  |_| |_| |_|\x1b[0m\n\n');
-    print('Willkommen, Operator. Dies ist eine echte Linux-Shell - simuliert.\n');
-    print('Alles was du hier lernst, funktioniert 1:1 auf echten Servern.\n');
-    print('Befehle: \x1b[1mmission\x1b[0m  \x1b[1mhint\x1b[0m  \x1b[1mhelp\x1b[0m  \x1b[1mman <befehl>\x1b[0m  \x1b[1mstats\x1b[0m\n');
+    print(`\x1b[1;32m${logoFor(sh.cols)}\x1b[0m\n\n`);
+    print('Welcome, Operator. This is a real Linux shell - simulated.\n');
+    print('Everything you learn here works exactly the same on real servers.\n');
+    print('Commands: \x1b[1mmission\x1b[0m  \x1b[1mhint\x1b[0m  \x1b[1mhelp\x1b[0m  \x1b[1mman <command>\x1b[0m  \x1b[1mstats\x1b[0m\n');
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (/iPhone|iPad/.test(navigator.userAgent) && !standalone) {
-      print('\x1b[90mTipp: Teilen -> "Zum Home-Bildschirm" fuer Vollbild & Offline.\x1b[0m\n');
+      print('\x1b[90mTip: Share -> "Add to Home Screen" for fullscreen, offline use and a save that is kept.\x1b[0m\n');
     }
     print('\n');
   }
   print(game.missionText());
   print('\n');
+  announce(game.missionText());
 }
 async function reboot() {
   const alive = sh.procs.some(p => p.pid === 1337);
@@ -318,6 +350,7 @@ function submit() {
   hist.idx = -1;
   ansi = { b: false, c: '', inv: false };
   print(sh.prompt() + line + '\n', 'cmdline');
+  spoken = '';
   let run;
   try {
     run = sh.run(line);
@@ -328,6 +361,8 @@ function submit() {
   const req = sh.request;
   sh.request = null;
   showEvents(game.afterRun(sh, run));
+  announce(spoken);
+  spoken = null;
   updateHud();
   renderPrompt();
   save();
@@ -338,11 +373,26 @@ function handleRequest(req) {
   if (req.type === 'editor') openEditor(req);
   else if (req.type === 'matrix') { input.blur(); startMatrix(); }
   else if (req.type === 'theme') { document.body.dataset.theme = req.name; save(); }
+  else if (req.type === 'font') {
+    applyFont(req.size);
+    measureCols();
+    print(`Font size: ${fontSize ? `${fontSize}px` : 'default'} (${sh.cols} characters per line)\n`);
+    save();
+    scrollDown();
+  }
+  else if (req.type === 'backup') copyBackup(req.code);
   else if (req.type === 'reboot') reboot();
   else if (req.type === 'reset') {
     try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
     location.reload();
   }
+}
+
+function copyBackup(code) {
+  const done = () => { print('\x1b[32m(copied to the clipboard)\x1b[0m\n'); scrollDown(); };
+  try {
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, () => {});
+  } catch { /* clipboard unavailable: the code is on screen */ }
 }
 
 function setInput(v) {

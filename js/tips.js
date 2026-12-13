@@ -42,24 +42,24 @@ const names = sh => [...new Set([...Object.keys(commands), ...Object.keys(sh.ali
 function notFound(sh, run, x) {
   const all = names(sh);
   const call = run.cmds.find(c => c.name === x && c.code === 127);
-  if (x.startsWith('[')) return { id: 'bracket', text: '[ ist selbst ein Befehl und braucht Leerzeichen drumherum: [ -f datei ]  (auch vor dem schliessenden ])' };
+  if (x.startsWith('[')) return { id: 'bracket', text: '[ is a command itself and needs spaces around it: [ -f file ]  (also before the closing ])' };
   if (call && (call.args[0] === '=' || call.args[0]?.startsWith('='))) {
-    return { id: 'assign', text: `Bei Zuweisungen kein Leerzeichen um das =: ${x}=${(call.args[0] === '=' ? call.args[1] : call.args[0].slice(1)) ?? 'wert'}` };
+    return { id: 'assign', text: `No spaces around the = in an assignment: ${x}=${(call.args[0] === '=' ? call.args[1] : call.args[0].slice(1)) ?? 'value'}` };
   }
   const lower = x.toLowerCase();
-  if (WINDOWS[lower] && !commands[lower]) return { id: 'win:' + lower, text: `${x} ist ein Windows-Befehl. Unter Linux heisst das: ${WINDOWS[lower]}` };
+  if (WINDOWS[lower] && !commands[lower]) return { id: 'win:' + lower, text: `${x} is a Windows command. On Linux it is: ${WINDOWS[lower]}` };
   // cd.. / ls-la: the space between command and argument is missing.
   const glued = all.filter(c => x.startsWith(c) && /^[.\-/~]/.test(x.slice(c.length))).sort((a, b) => b.length - a.length)[0];
-  if (glued) return { id: 'space', text: `Zwischen Befehl und Argument gehoert ein Leerzeichen: ${glued} ${x.slice(glued.length)}` };
+  if (glued) return { id: 'space', text: `A command and its argument need a space between them: ${glued} ${x.slice(glued.length)}` };
   const here = sh.fs.tryLookup(normalize(x, sh.cwd));
   if (here && here.t === 'f' && !x.includes('/')) {
     const exec = (here.m & 0o111) !== 0;
-    return { id: 'dotslash', text: `Programme im aktuellen Ordner startest du mit ./${x}${exec ? '' : `  (vorher ausfuehrbar machen: chmod +x ${x} - oder einfach: bash ${x})`}` };
+    return { id: 'dotslash', text: `Programs in the current directory are started with ./${x}${exec ? '' : `  (make it executable first: chmod +x ${x} - or simply: bash ${x})`}` };
   }
-  if (lower !== x && all.includes(lower)) return { id: 'case', text: `Linux unterscheidet Gross- und Kleinschreibung. Gemeint ist wohl: ${lower}` };
+  if (lower !== x && all.includes(lower)) return { id: 'case', text: `Linux is case-sensitive. You probably mean: ${lower}` };
   const near = closest(x, all);
-  if (near) return { id: 'typo', text: `Meintest du ${near}?` };
-  return { id: 'unknown', once: true, text: 'Diesen Befehl gibt es hier nicht. help listet alle Befehle, TAB vervollstaendigt Namen.' };
+  if (near) return { id: 'typo', text: `Did you mean ${near}?` };
+  return { id: 'unknown', once: true, text: 'This command doesn\'t exist here. help lists all commands, TAB completes names.' };
 }
 
 function missingPath(sh, p) {
@@ -69,28 +69,28 @@ function missingPath(sh, p) {
   const shown = p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
   let entries = [];
   try { entries = sh.fs.readdir(dir); } catch { /* not readable */ }
-  if (!entries.length && sh.fs.tryLookup(dir) === null) return { id: 'nodir', once: true, text: `Den Ordner ${shown || dir} gibt es nicht. Mit ls und TAB tastest du dich Stueck fuer Stueck heran.` };
+  if (!entries.length && sh.fs.tryLookup(dir) === null) return { id: 'nodir', once: true, text: `The directory ${shown || dir} doesn't exist. Use ls and TAB to find your way step by step.` };
   const ci = entries.find(e => e.toLowerCase() === base.toLowerCase());
   const near = ci || closest(base, entries);
-  if (near) return { id: 'path', text: `Meintest du ${shown}${near}?` };
-  return { id: 'nofile', once: true, text: 'Diese Datei gibt es hier nicht. ls zeigt, was im Ordner liegt - und TAB vervollstaendigt Dateinamen.' };
+  if (near) return { id: 'path', text: `Did you mean ${shown}${near}?` };
+  return { id: 'nofile', once: true, text: 'This file doesn\'t exist here. ls shows what is in the directory - and TAB completes file names.' };
 }
 
 // Returns { id, text, once?, spoils? } or null. `once` tips are generic and shown only a few times;
 // `spoils` names the trick the tip gives away, so it stays quiet while a mission asks for exactly that.
 export function tipFor(sh, run) {
-  if (run.incomplete) return { id: 'pending', once: true, text: 'Die Shell wartet auf den Rest (Prompt "> "): ein Anfuehrungszeichen, eine Klammer oder done/fi fehlt noch. Abbrechen mit ^C.' };
+  if (run.incomplete) return { id: 'pending', once: true, text: 'The shell is waiting for the rest (prompt "> "): a quote, a bracket or done/fi is still missing. Cancel with ^C.' };
   const err = (run.stderr || '').split('\n');
   for (const line of err) {
     let m;
     if ((m = /^bash: (\S+): command not found$/.exec(line))) return notFound(sh, run, m[1]);
-    if ((m = /^bash: cd: (.+): Not a directory$/.exec(line))) return { id: 'cdfile', text: `${m[1]} ist eine Datei, kein Ordner. Inhalt anzeigen: cat ${m[1]}` };
-    if ((m = /^rm: cannot remove '(.+)': Is a directory$/.exec(line))) return { id: 'rmdir', text: `Ordner loescht rm nur mit -r: rm -r ${m[1]}  (Vorsicht, ohne Papierkorb!) - leere Ordner auch mit rmdir ${m[1]}` };
-    if ((m = /^(\w+): (.+): Is a directory$/.exec(line))) return { id: 'isdir', text: `${m[2]} ist ein Ordner. Hineinwechseln: cd ${m[2]}  - Inhalt auflisten: ls ${m[2]}` };
-    if ((m = /^bash: (\.\/\S+): Permission denied$/.exec(line))) return { id: 'noexec', text: `Das Skript ist nicht ausfuehrbar. Erst chmod +x ${m[1].slice(2)}, dann ${m[1]}  (oder: bash ${m[1].slice(2)})` };
-    if (/Permission denied/.test(line) && sh.fs.user !== 'root') return { id: 'denied', once: true, spoils: 'sudo', text: 'Keine Berechtigung. ls -l zeigt, wem die Datei gehoert. Als Admin hilft sudo - sudo !! wiederholt den letzten Befehl mit sudo.' };
+    if ((m = /^bash: cd: (.+): Not a directory$/.exec(line))) return { id: 'cdfile', text: `${m[1]} is a file, not a directory. Show its contents: cat ${m[1]}` };
+    if ((m = /^rm: cannot remove '(.+)': Is a directory$/.exec(line))) return { id: 'rmdir', text: `rm only deletes directories with -r: rm -r ${m[1]}  (careful, no trash can!) - empty directories also with rmdir ${m[1]}` };
+    if ((m = /^(\w+): (.+): Is a directory$/.exec(line))) return { id: 'isdir', text: `${m[2]} is a directory. Go into it: cd ${m[2]}  - list its contents: ls ${m[2]}` };
+    if ((m = /^bash: (\.\/\S+): Permission denied$/.exec(line))) return { id: 'noexec', text: `The script is not executable. First chmod +x ${m[1].slice(2)}, then ${m[1]}  (or: bash ${m[1].slice(2)})` };
+    if (/Permission denied/.test(line) && sh.fs.user !== 'root') return { id: 'denied', once: true, spoils: 'sudo', text: 'Permission denied. ls -l shows who owns the file. As an admin, sudo helps - sudo !! repeats the last command with sudo.' };
     if ((m = /: (?:cannot (?:access|open|stat) )?'?([^':]+)'?: No such file or directory$/.exec(line))) return missingPath(sh, m[1].trim());
-    if (/syntax error/.test(line)) return { id: 'syntax', once: true, text: 'Syntaxfehler: Pruefe Anfuehrungszeichen, Klammern und Schluesselwoerter (if ... then ... fi, for ... do ... done).' };
+    if (/syntax error/.test(line)) return { id: 'syntax', once: true, text: 'Syntax error: check quotes, brackets and keywords (if ... then ... fi, for ... do ... done).' };
   }
   return null;
 }

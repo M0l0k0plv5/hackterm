@@ -577,7 +577,7 @@ commands.dirname = ctx => {
 
 commands.nano = commands.vi = commands.vim = ctx => {
   const f = ctx.args.find(a => a[0] !== '-');
-  if (!f) { ctx.err(`${ctx.name}: bitte eine Datei angeben, z.B. ${ctx.name} notes.txt\n`); return 1; }
+  if (!f) { ctx.err(`${ctx.name}: please name a file, e.g. ${ctx.name} notes.txt\n`); return 1; }
   const p = ctx.p(f);
   let text = '';
   const n = ctx.fs.tryLookup(p);
@@ -1243,7 +1243,7 @@ commands.sudo = ctx => {
   const a = ctx.args.filter((x, i) => !(i === 0 && /^-[EHn]+$/.test(x)));
   if (!a.length) { ctx.err('usage: sudo command\n'); return 1; }
   if (['su', '-i', '-s', 'bash', 'sh'].includes(a[0]) && a.length <= 2) {
-    ctx.err('sudo: eine Root-Shell ist in der Simulation gesperrt - nutze "sudo <befehl>"\n');
+    ctx.err('sudo: root shells are locked in this simulation - use "sudo <command>"\n');
     return 1;
   }
   const sh = ctx.sh;
@@ -1500,7 +1500,7 @@ commands.ssh = ctx => {
 };
 commands.apt = commands['apt-get'] = ctx => {
   if (ctx.fs.user !== 'root') { ctx.err('E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock, are you root?\n'); return 100; }
-  ctx.out('Reading package lists... Done\nBuilding dependency tree... Done\nAll packages are up to date. (Simulation: kein echtes Netzwerk)\n');
+  ctx.out('Reading package lists... Done\nBuilding dependency tree... Done\nAll packages are up to date. (Simulation: no real network)\n');
 };
 
 // ---------- shell builtins ----------
@@ -1556,7 +1556,7 @@ commands.clear = ctx => { ctx.sh.write('', 'clear'); };
 commands.exit = commands.logout = ctx => {
   if (ctx.sh.depth > 0) { ctx.sh.exiting = true; return parseInt(ctx.args[0] ?? ctx.sh.lastCode) || 0; }
   ctx.out('logout\n');
-  ctx.err('Es gibt kein Entkommen aus HackTerm. ;)\n');
+  ctx.err('There is no escape from HackTerm. ;)\n');
 };
 
 function runFile(ctx, f, args, child = false) {
@@ -1567,7 +1567,7 @@ function runFile(ctx, f, args, child = false) {
 commands.bash = commands.sh = ctx => {
   if (ctx.args[0] === '-c' && ctx.args[1] !== undefined) return ctx.sh.runScript(ctx.args[1], ['bash', ...ctx.args.slice(2)], ctx.io, true);
   const f = ctx.args.find(a => !a.startsWith('-'));
-  if (!f) { ctx.err('bash: verschachtelte Shells gibt es in der Simulation nicht - nutze "bash script.sh"\n'); return 1; }
+  if (!f) { ctx.err('bash: nested shells do not exist in this simulation - use "bash script.sh"\n'); return 1; }
   return runFile(ctx, f, ctx.args.slice(ctx.args.indexOf(f) + 1), true);
 };
 commands.source = commands['.'] = ctx => {
@@ -1629,7 +1629,7 @@ commands.man = ctx => {
   if (!m) { ctx.err(`No manual entry for ${n}\n`); return 16; }
   const B = ctx.tty ? C.b : '', R = ctx.tty ? C.r : '';
   let s = `${B}NAME${R}\n    ${n} - ${m[1]}\n\n${B}SYNOPSIS${R}\n    ${m[0]}\n`;
-  if (m[2].length) s += `\n${B}BEISPIELE${R}\n` + m[2].map(x => `    ${ctx.tty ? C.green : ''}$ ${x}${R}`).join('\n') + '\n';
+  if (m[2].length) s += `\n${B}EXAMPLES${R}\n` + m[2].map(x => `    ${ctx.tty ? C.green : ''}$ ${x}${R}`).join('\n') + '\n';
   ctx.out(s);
 };
 commands.whatis = ctx => {
@@ -1647,10 +1647,10 @@ commands.help = ctx => {
   const cats = {};
   for (const [n, m] of Object.entries(MAN)) (cats[m[3]] ??= []).push(n);
   const B = ctx.tty ? C.bcyan : '', R = ctx.tty ? C.r : '';
-  let s = `${B}HackTerm - Befehlsuebersicht${R}\n`;
+  let s = `${B}HackTerm - command overview${R}\n`;
   for (const [cat, names] of Object.entries(cats)) s += `\n${B}${cat}${R}\n  ${names.join('  ')}\n`;
-  s += `\nDetails: ${ctx.tty ? C.green : ''}man <befehl>${R}   Operatoren: | > >> < && || ; $VAR $(cmd) * ? {a,b}\n`;
-  s += `Variablen: \${v:-std} \${v%.txt} \${v#*/} \${v/alt/neu} \${v^^} \${#v}   Arrays: a=(x y) \${a[1]} \${a[@]} \${#a[@]}\n`;
+  s += `\nDetails: ${ctx.tty ? C.green : ''}man <command>${R}   Operators: | > >> < && || ; $VAR $(cmd) * ? {a,b}\n`;
+  s += `Variables: \${v:-default} \${v%.txt} \${v#*/} \${v/old/new} \${v^^} \${#v}   Arrays: a=(x y) \${a[1]} \${a[@]} \${#a[@]}\n`;
   ctx.out(s);
 };
 
@@ -1677,6 +1677,6 @@ commands.cowsay = ctx => {
   ctx.out(` ${'_'.repeat(t.length + 2)}\n< ${t} >\n ${'-'.repeat(t.length + 2)}\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||\n`);
 };
 commands.fortune = ctx => {
-  const f = ['There is no place like 127.0.0.1.', 'rm -rf / ist keine Loesung. Meistens.', 'Es ist immer DNS.', 'Wer Backups hat, braucht keinen Mut.', 'chmod 777 ist kein Sicherheitskonzept.', 'Lies die Logs. Immer.'];
+  const f = ['There is no place like 127.0.0.1.', 'rm -rf / is not a solution. Usually.', 'It is always DNS.', 'If you have backups, you need no courage.', 'chmod 777 is not a security concept.', 'Read the logs. Always.'];
   ctx.out(f[Math.floor(Math.random() * f.length)] + '\n');
 };

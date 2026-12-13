@@ -907,7 +907,7 @@ commands.nmap = ctx => {
   const raw = ctx.args.join(' ');
   const sn = /(^|\s)-sn\b/.test(raw), sV = /(^|\s)-s\w*V|(^|\s)-A\b/.test(raw);
   if (!rest.length) {
-    ctx.out('Nmap 7.94SVN ( https://nmap.org )\nUsage: nmap [Scan Type(s)] [Options] {target specification}\nBeispiele: nmap localhost   nmap -sV -p 22,80 darknode.local   nmap -sn 192.168.1.0/24\n');
+    ctx.out('Nmap 7.94SVN ( https://nmap.org )\nUsage: nmap [Scan Type(s)] [Options] {target specification}\nExamples: nmap localhost   nmap -sV -p 22,80 darknode.local   nmap -sn 192.168.1.0/24\n');
     return;
   }
   const { d, tz } = stamp();
@@ -962,7 +962,7 @@ commands.nmap = ctx => {
 const sshBanner = version => `SSH-2.0-${version.replace(/ \(.*\)$/, '').replace(' ', '_').replace('Ubuntu ', 'Ubuntu-')}\r\n`;
 commands.nc = commands.netcat = ctx => {
   const { o, rest } = opts(ctx, 'zvlnuw46', 'pw');
-  if (o.l) { ctx.err('nc: Lauschen (-l) ist in der Simulation nicht moeglich - es gibt keine eingehenden Verbindungen.\n'); return 1; }
+  if (o.l) { ctx.err('nc: listening (-l) is not possible in this simulation - there are no incoming connections.\n'); return 1; }
   const [host, portSpec] = rest;
   if (!host || !portSpec) { ctx.err('usage: nc [-46lnuvz] [-w timeout] [destination] [port]\n'); return 1; }
   const ip = resolve(host);
@@ -1010,7 +1010,7 @@ commands.host = ctx => {
 
 commands.nslookup = ctx => {
   const name = ctx.args.find(a => a[0] !== '-');
-  if (!name) { ctx.err('nslookup: interaktiver Modus wird nicht unterstuetzt - nutze "nslookup NAME"\n'); return 1; }
+  if (!name) { ctx.err('nslookup: interactive mode is not supported - use "nslookup NAME"\n'); return 1; }
   ctx.out('Server:\t\t127.0.0.53\nAddress:\t127.0.0.53#53\n\n');
   if (isIp(name)) {
     const r = REVERSE[name];
@@ -1124,7 +1124,7 @@ commands.ss = ctx => {
 
 commands.lsof = ctx => {
   const ii = ctx.args.findIndex(a => a.startsWith('-i'));
-  if (ii < 0) { ctx.err('lsof: in der Simulation nur mit -i (Netzwerkverbindungen), z.B. lsof -i oder lsof -i :22\n'); return 1; }
+  if (ii < 0) { ctx.err('lsof: this simulation only supports -i (network connections), e.g. lsof -i or lsof -i :22\n'); return 1; }
   const filt = (ctx.args[ii].slice(2) || ctx.args[ii + 1] || '').replace(/^tcp|^udp/i, '');
   const m = /:(\d+)$/.exec(filt);
   const root = ctx.fs.user === 'root';
@@ -1144,45 +1144,45 @@ commands.lsof = ctx => {
 // ====================================================================================
 
 Object.assign(MAN, {
-  paste: ['paste [-s] [-d LISTE] DATEI...', 'Fuegt Dateien zeilenweise nebeneinander zusammen (Trenner: Tab). -d anderer Trenner, -s alle Zeilen einer Datei in eine Zeile.', ['paste namen.txt punkte.txt', 'seq 5 | paste -sd+ | bc'], 'Text'],
-  comm: ['comm [-123] DATEI1 DATEI2', 'Vergleicht zwei SORTIERTE Dateien: Spalte 1 nur in Datei 1, Spalte 2 nur in Datei 2, Spalte 3 in beiden. -1/-2/-3 blendet Spalten aus.', ['comm -12 a.txt b.txt', 'comm -3 alt.txt neu.txt'], 'Text'],
-  column: ['column [-t] [-s SEP] [-o SEP] [DATEI]', 'Formatiert Eingaben in Spalten. -t baut eine Tabelle, -s legt den Eingabe-Trenner fest.', ['column -t -s, documents/contacts.csv', 'mount | column -t'], 'Text'],
-  fold: ['fold [-s] [-w N] [DATEI]', 'Bricht lange Zeilen nach N Zeichen um (Standard 80). -s bricht nur an Leerzeichen.', ['fold -w 20 -s readme.txt'], 'Text'],
-  shuf: ['shuf [-n N] [-e ARG...] [-i LO-HI] [DATEI]', 'Mischt Zeilen zufaellig. -n nur N Zeilen, -e mischt die Argumente, -i eine Zahlenfolge.', ['shuf -n 1 documents/todo.txt', 'shuf -i 1-6 -n 1'], 'Text'],
-  yes: ['yes [TEXT]', 'Gibt endlos "y" (oder TEXT) aus - praktisch, um Rueckfragen automatisch zu bestaetigen. Hier nach 10000 Zeilen gestoppt.', ['yes | head -n 3', 'yes nein | head -n 2'], 'Text'],
-  expr: ['expr AUSDRUCK', 'Rechnet mit ganzen Zahlen und vergleicht Werte. Jeder Teil ist ein eigenes Argument, * muss maskiert werden. Auch: length, substr, index, STRING : REGEX.', ['expr 6 \\* 7', 'expr length "hallo"', 'expr 10 % 3'], 'Text'],
-  factor: ['factor ZAHL...', 'Zerlegt Zahlen in Primfaktoren.', ['factor 1337', 'echo 360 | factor'], 'Text'],
-  md5sum: ['md5sum [-c] [DATEI]...', 'Berechnet MD5-Pruefsummen. -c prueft eine Liste "summe  datei". MD5 ist fuer Sicherheit veraltet - nutze sha256sum.', ['md5sum readme.txt', 'md5sum *.txt > sums.md5; md5sum -c sums.md5'], 'Suchen'],
-  sha1sum: ['sha1sum [-c] [DATEI]...', 'Berechnet SHA-1-Pruefsummen (wie git sie nutzt). -c prueft eine Liste.', ['sha1sum notes.txt'], 'Suchen'],
-  sha256sum: ['sha256sum [-c] [DATEI]...', 'Berechnet SHA-256-Pruefsummen, z.B. um Downloads zu verifizieren. Aendert sich ein Byte, aendert sich die ganze Summe.', ['sha256sum readme.txt', 'echo -n abc | sha256sum', 'sha256sum -c SHA256SUMS'], 'Suchen'],
-  xxd: ['xxd [-p] [-r] [-l N] [-c N] [DATEI]', 'Zeigt Dateien als Hexdump. -p nur Hex, -r wandelt einen Hexdump zurueck, -l nur N Bytes.', ['xxd readme.txt | head', 'echo hi | xxd -p', 'echo 6869 | xxd -r -p'], 'Dateien lesen'],
-  hexdump: ['hexdump [-C] [-n N] [DATEI]', 'Hexdump einer Datei. -C zeigt Hex und ASCII nebeneinander (kanonisch).', ['hexdump -C downloads/payload.b64'], 'Dateien lesen'],
-  gzip: ['gzip [-dckfvl] DATEI...', 'Komprimiert Dateien zu DATEI.gz (das Original verschwindet). -d entpacken, -k Original behalten, -c auf stdout, -l Infos.', ['gzip notes.txt', 'gzip -k logs/auth.log', 'gzip -d notes.txt.gz'], 'Dateien verwalten'],
-  gunzip: ['gunzip [-k] DATEI.gz...', 'Entpackt .gz-Dateien (wie gzip -d).', ['gunzip notes.txt.gz'], 'Dateien verwalten'],
-  zcat: ['zcat DATEI.gz...', 'Zeigt den Inhalt einer .gz-Datei, ohne sie zu entpacken.', ['zcat notes.txt.gz | grep TODO'], 'Dateien lesen'],
-  chgrp: ['chgrp [-R] GRUPPE DATEI...', 'Aendert die Gruppe einer Datei. Normale Nutzer duerfen nur eigene Dateien in eigene Gruppen geben.', ['chgrp sudo notes.txt', 'ls -l notes.txt'], 'Rechte'],
-  umask: ['umask [-S] [MASKE]', 'Zeigt oder setzt die Maske fuer neue Dateien. 022 -> Dateien 644, Ordner 755. 077 -> nur du hast Zugriff.', ['umask', 'umask -S', 'umask 077; touch privat.txt; ls -l privat.txt'], 'Rechte'],
-  mktemp: ['mktemp [-d] [VORLAGE]', 'Legt eine temporaere Datei (oder mit -d einen Ordner) mit zufaelligem Namen in /tmp an und gibt den Pfad aus.', ['mktemp', 'tmp=$(mktemp -d); echo $tmp'], 'Dateien verwalten'],
-  who: ['who [-b] [am i]', 'Zeigt, wer eingeloggt ist. -b letzter Systemstart.', ['who', 'who -b'], 'System'],
-  w: ['w', 'Wer ist eingeloggt und was tut er? Mit Uptime und Last.', ['w'], 'System'],
-  last: ['last [-n N]', 'Zeigt die letzten Logins und Neustarts.', ['last', 'last -n 2'], 'System'],
-  lscpu: ['lscpu', 'Zeigt Infos ueber die CPU.', ['lscpu', 'lscpu | grep Model'], 'System'],
-  lsblk: ['lsblk', 'Listet Festplatten und Partitionen als Baum.', ['lsblk'], 'System'],
-  mount: ['mount [-t TYP]', 'Zeigt eingehaengte Dateisysteme (Einhaengen nur als root).', ['mount | column -t', 'mount -t ext4'], 'System'],
-  dmesg: ['dmesg', 'Kernel-Meldungen (nur root). Verraet Hardware-Fehler - und manchmal mehr.', ['sudo dmesg | tail -n 3', 'sudo dmesg | grep -i cpu'], 'System'],
-  systemctl: ['systemctl [status|start|stop|restart|list-units] [DIENST]', 'Steuert Systemdienste (systemd). Starten/Stoppen nur als root.', ['systemctl status ssh', 'sudo systemctl stop nginx', 'systemctl list-units'], 'Prozesse'],
-  service: ['service DIENST BEFEHL', 'Aelterer Weg, Dienste zu steuern (ruft systemctl auf).', ['service ssh status'], 'Prozesse'],
-  journalctl: ['journalctl [-u DIENST] [-n N] [-r]', 'Liest das Systemjournal (nur root). -u filtert nach Dienst, -n letzte N Zeilen, -r neueste zuerst.', ['sudo journalctl -u ssh', 'sudo journalctl -n 5 -r'], 'Prozesse'],
-  crontab: ['crontab [-l | -e | -r | DATEI]', 'Zeitgesteuerte Aufgaben. -l zeigen, -e bearbeiten, -r loeschen. Format: Minute Stunde Tag Monat Wochentag Befehl.', ['crontab -l', 'echo "*/5 * * * * ~/tools/scan.sh" > job; crontab job', 'crontab -e'], 'Prozesse'],
-  pstree: ['pstree [-p]', 'Zeigt Prozesse als Baum: wer hat wen gestartet. -p mit PIDs.', ['pstree', 'pstree -p'], 'Prozesse'],
-  time: ['time BEFEHL', 'Misst, wie lange ein Befehl braucht (Ausgabe auf stderr).', ['time sleep 1', 'time find / -name "*.log" 2>/dev/null'], 'Shell'],
-  nmap: ['nmap [-sV] [-sn] [-p PORTS] ZIEL...', 'Portscanner: findet offene Ports und Dienste. -sV Versionen, -sn nur Hosts finden, -p 22,80 oder 1-1000. Scanne echte Systeme nur mit Erlaubnis!', ['nmap localhost', 'nmap -sV darknode.local', 'nmap -sn 192.168.1.0/24'], 'Netzwerk'],
-  nc: ['nc [-zv] HOST PORT', 'Netcat: oeffnet TCP-Verbindungen. -z nur pruefen, ob der Port offen ist, -v ausfuehrlich. Zeigt Banner von Diensten.', ['nc -zv localhost 22', 'nc darknode.local 22', 'printf "GET / HTTP/1.0\\r\\n\\r\\n" | nc example.com 80'], 'Netzwerk'],
-  host: ['host NAME|IP', 'Einfache DNS-Abfrage: Name -> IP oder IP -> Name.', ['host example.com', 'host 10.0.0.66'], 'Netzwerk'],
-  nslookup: ['nslookup NAME|IP', 'DNS-Abfrage mit Angabe des DNS-Servers.', ['nslookup google.com'], 'Netzwerk'],
-  dig: ['dig [+short] [-x IP] NAME [TYP]', 'Ausfuehrliche DNS-Abfrage. +short nur die Antwort, -x Rueckwaertsaufloesung.', ['dig example.com', 'dig +short kernel.org', 'dig -x 8.8.8.8'], 'Netzwerk'],
-  traceroute: ['traceroute [-n] HOST', 'Zeigt die Router (Hops) auf dem Weg zum Ziel. -n ohne Namensaufloesung.', ['traceroute darknode.local', 'traceroute -n example.com'], 'Netzwerk'],
-  netstat: ['netstat [-tulpna]', 'Zeigt Netzwerkverbindungen. -t TCP, -u UDP, -l lauschende Ports, -p Programm, -n numerisch, -a alle.', ['netstat -tulpn', 'netstat -tnp'], 'Netzwerk'],
-  ss: ['ss [-tulpna]', 'Moderner Nachfolger von netstat, gleiche Optionen.', ['ss -tulpn', 'ss -tp'], 'Netzwerk'],
-  lsof: ['lsof -i [:PORT]', 'Zeigt Prozesse mit offenen Netzwerkverbindungen (als normaler Nutzer nur die eigenen).', ['lsof -i', 'sudo lsof -i :22'], 'Netzwerk'],
+  paste: ['paste [-s] [-d LIST] FILE...', 'Merges files line by line, side by side (separator: tab). -d sets another separator, -s puts all lines of a file on one line.', ['paste names.txt scores.txt', 'seq 5 | paste -sd+ | bc'], 'Text'],
+  comm: ['comm [-123] FILE1 FILE2', 'Compares two SORTED files: column 1 only in file 1, column 2 only in file 2, column 3 in both. -1/-2/-3 hide columns.', ['comm -12 a.txt b.txt', 'comm -3 old.txt new.txt'], 'Text'],
+  column: ['column [-t] [-s SEP] [-o SEP] [FILE]', 'Formats input into columns. -t builds a table, -s sets the input separator.', ['column -t -s, documents/contacts.csv', 'mount | column -t'], 'Text'],
+  fold: ['fold [-s] [-w N] [FILE]', 'Wraps long lines after N characters (default 80). -s breaks only at spaces.', ['fold -w 20 -s readme.txt'], 'Text'],
+  shuf: ['shuf [-n N] [-e ARG...] [-i LO-HI] [FILE]', 'Shuffles lines randomly. -n only N lines, -e shuffles the arguments, -i a range of numbers.', ['shuf -n 1 documents/todo.txt', 'shuf -i 1-6 -n 1'], 'Text'],
+  yes: ['yes [TEXT]', 'Prints "y" (or TEXT) forever - handy for auto-confirming prompts. Stops after 10000 lines here.', ['yes | head -n 3', 'yes no | head -n 2'], 'Text'],
+  expr: ['expr EXPRESSION', 'Does integer math and compares values. Each part is its own argument, * must be escaped. Also: length, substr, index, STRING : REGEX.', ['expr 6 \\* 7', 'expr length "hello"', 'expr 10 % 3'], 'Text'],
+  factor: ['factor NUMBER...', 'Splits numbers into prime factors.', ['factor 1337', 'echo 360 | factor'], 'Text'],
+  md5sum: ['md5sum [-c] [FILE]...', 'Computes MD5 checksums. -c checks a list of "sum  file" lines. MD5 is broken for security - use sha256sum.', ['md5sum readme.txt', 'md5sum *.txt > sums.md5; md5sum -c sums.md5'], 'Searching'],
+  sha1sum: ['sha1sum [-c] [FILE]...', 'Computes SHA-1 checksums (the kind git uses). -c checks a list.', ['sha1sum notes.txt'], 'Searching'],
+  sha256sum: ['sha256sum [-c] [FILE]...', 'Computes SHA-256 checksums, e.g. to verify downloads. Change one byte and the whole sum changes.', ['sha256sum readme.txt', 'echo -n abc | sha256sum', 'sha256sum -c SHA256SUMS'], 'Searching'],
+  xxd: ['xxd [-p] [-r] [-l N] [-c N] [FILE]', 'Shows files as a hex dump. -p plain hex only, -r turns a hex dump back into bytes, -l only N bytes.', ['xxd readme.txt | head', 'echo hi | xxd -p', 'echo 6869 | xxd -r -p'], 'Reading files'],
+  hexdump: ['hexdump [-C] [-n N] [FILE]', 'Hex dump of a file. -C shows hex and ASCII side by side (canonical).', ['hexdump -C downloads/payload.b64'], 'Reading files'],
+  gzip: ['gzip [-dckfvl] FILE...', 'Compresses files to FILE.gz (the original is removed). -d decompress, -k keep the original, -c write to stdout, -l show info.', ['gzip notes.txt', 'gzip -k logs/auth.log', 'gzip -d notes.txt.gz'], 'Managing files'],
+  gunzip: ['gunzip [-k] FILE.gz...', 'Decompresses .gz files (same as gzip -d).', ['gunzip notes.txt.gz'], 'Managing files'],
+  zcat: ['zcat FILE.gz...', 'Shows the contents of a .gz file without decompressing it.', ['zcat notes.txt.gz | grep TODO'], 'Reading files'],
+  chgrp: ['chgrp [-R] GROUP FILE...', 'Changes the group of a file. Normal users may only give their own files to groups they belong to.', ['chgrp sudo notes.txt', 'ls -l notes.txt'], 'Permissions'],
+  umask: ['umask [-S] [MASK]', 'Shows or sets the mask for new files. 022 -> files 644, directories 755. 077 -> only you have access.', ['umask', 'umask -S', 'umask 077; touch private.txt; ls -l private.txt'], 'Permissions'],
+  mktemp: ['mktemp [-d] [TEMPLATE]', 'Creates a temporary file (or a directory with -d) with a random name in /tmp and prints the path.', ['mktemp', 'tmp=$(mktemp -d); echo $tmp'], 'Managing files'],
+  who: ['who [-b] [am i]', 'Shows who is logged in. -b shows the last boot.', ['who', 'who -b'], 'System'],
+  w: ['w', 'Who is logged in and what are they doing? With uptime and load.', ['w'], 'System'],
+  last: ['last [-n N]', 'Shows the latest logins and reboots.', ['last', 'last -n 2'], 'System'],
+  lscpu: ['lscpu', 'Shows info about the CPU.', ['lscpu', 'lscpu | grep Model'], 'System'],
+  lsblk: ['lsblk', 'Lists disks and partitions as a tree.', ['lsblk'], 'System'],
+  mount: ['mount [-t TYPE]', 'Shows mounted file systems (mounting is root only).', ['mount | column -t', 'mount -t ext4'], 'System'],
+  dmesg: ['dmesg', 'Kernel messages (root only). Reveals hardware errors - and sometimes more.', ['sudo dmesg | tail -n 3', 'sudo dmesg | grep -i cpu'], 'System'],
+  systemctl: ['systemctl [status|start|stop|restart|list-units] [SERVICE]', 'Controls system services (systemd). Starting/stopping is root only.', ['systemctl status ssh', 'sudo systemctl stop nginx', 'systemctl list-units'], 'Processes'],
+  service: ['service SERVICE COMMAND', 'Older way to control services (calls systemctl).', ['service ssh status'], 'Processes'],
+  journalctl: ['journalctl [-u SERVICE] [-n N] [-r]', 'Reads the system journal (root only). -u filters by service, -n last N lines, -r newest first.', ['sudo journalctl -u ssh', 'sudo journalctl -n 5 -r'], 'Processes'],
+  crontab: ['crontab [-l | -e | -r | FILE]', 'Scheduled jobs. -l list, -e edit, -r remove. Format: minute hour day month weekday command.', ['crontab -l', 'echo "*/5 * * * * ~/tools/scan.sh" > job; crontab job', 'crontab -e'], 'Processes'],
+  pstree: ['pstree [-p]', 'Shows processes as a tree: who started whom. -p adds PIDs.', ['pstree', 'pstree -p'], 'Processes'],
+  time: ['time COMMAND', 'Measures how long a command takes (output goes to stderr).', ['time sleep 1', 'time find / -name "*.log" 2>/dev/null'], 'Shell'],
+  nmap: ['nmap [-sV] [-sn] [-p PORTS] TARGET...', 'Port scanner: finds open ports and services. -sV versions, -sn only find hosts, -p 22,80 or 1-1000. Only scan real systems with permission!', ['nmap localhost', 'nmap -sV darknode.local', 'nmap -sn 192.168.1.0/24'], 'Network'],
+  nc: ['nc [-zv] HOST PORT', 'Netcat: opens TCP connections. -z only checks whether the port is open, -v verbose. Shows service banners.', ['nc -zv localhost 22', 'nc darknode.local 22', 'printf "GET / HTTP/1.0\\r\\n\\r\\n" | nc example.com 80'], 'Network'],
+  host: ['host NAME|IP', 'Simple DNS lookup: name -> IP or IP -> name.', ['host example.com', 'host 10.0.0.66'], 'Network'],
+  nslookup: ['nslookup NAME|IP', 'DNS lookup that also shows the DNS server.', ['nslookup google.com'], 'Network'],
+  dig: ['dig [+short] [-x IP] NAME [TYPE]', 'Detailed DNS lookup. +short only the answer, -x reverse lookup.', ['dig example.com', 'dig +short kernel.org', 'dig -x 8.8.8.8'], 'Network'],
+  traceroute: ['traceroute [-n] HOST', 'Shows the routers (hops) on the way to the target. -n skips name lookups.', ['traceroute darknode.local', 'traceroute -n example.com'], 'Network'],
+  netstat: ['netstat [-tulpna]', 'Shows network connections. -t TCP, -u UDP, -l listening ports, -p program, -n numeric, -a all.', ['netstat -tulpn', 'netstat -tnp'], 'Network'],
+  ss: ['ss [-tulpna]', 'Modern successor to netstat, same options.', ['ss -tulpn', 'ss -tp'], 'Network'],
+  lsof: ['lsof -i [:PORT]', 'Shows processes with open network connections (normal users see only their own).', ['lsof -i', 'sudo lsof -i :22'], 'Network'],
 });

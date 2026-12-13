@@ -1035,9 +1035,9 @@ export class Shell {
 
   tick(loop = false) {
     const b = this.budget;
-    if (++b.steps > LIMITS.steps) throw new LimitSig(`Abbruch: mehr als ${LIMITS.steps} Befehle in einer Eingabe (Endlosschleife?)`);
-    if (loop && ++b.loops > LIMITS.loops) throw new LimitSig(`Abbruch: mehr als ${LIMITS.loops} Schleifendurchlaeufe (Endlosschleife?)`, true);
-    if ((b.steps & 63) === 0 && Date.now() - b.t0 > LIMITS.ms) throw new LimitSig(`Abbruch: Eingabe lief laenger als ${LIMITS.ms / 1000} Sekunden`);
+    if (++b.steps > LIMITS.steps) throw new LimitSig(`Aborted: more than ${LIMITS.steps} commands in one input (endless loop?)`);
+    if (loop && ++b.loops > LIMITS.loops) throw new LimitSig(`Aborted: more than ${LIMITS.loops} loop iterations (endless loop?)`, true);
+    if ((b.steps & 63) === 0 && Date.now() - b.t0 > LIMITS.ms) throw new LimitSig(`Aborted: input ran longer than ${LIMITS.ms / 1000} seconds`);
   }
 
   exec(node, io) {
@@ -1104,7 +1104,7 @@ export class Shell {
         // A runaway loop feeding a pipe (while true; do echo y; done | head) is stopped and
         // its output so far is handed on, roughly like SIGPIPE in a real shell.
         if (last || !(sig instanceof LimitSig) || !sig.soft) throw sig;
-        io.err(`bash: Hinweis: ${sig.msg.replace(/^Abbruch: /, '')} - Ausgabe bis hierhin wird weitergereicht\n`);
+        io.err(`bash: note: ${sig.msg.replace(/^Aborted: /, '')} - output so far is passed on\n`);
         // Only the loop counter restarts; steps and time keep counting, so nested
         // pipelines cannot renew the budget forever.
         this.budget.loops = 0;
@@ -1622,8 +1622,8 @@ commands.read = ctx => {
   const { o, rest } = opts(ctx, 'rs', 'pda');
   const r = ctx.io.in;
   if (!r) {
-    ctx.err('bash: read: HackTerm kann nicht auf Tastatureingaben warten - leite Daten hinein, z.B.:\n' +
-      '  echo "Neo 42" | { read name punkte; echo $name; }   oder   while read l; do ...; done < datei\n');
+    ctx.err('bash: read: HackTerm cannot wait for keyboard input - pipe data in, e.g.:\n' +
+      '  echo "Neo 42" | { read name score; echo $name; }   or   while read l; do ...; done < file\n');
     return 1;
   }
   if (o.p) ctx.err(o.p);
@@ -1882,7 +1882,7 @@ commands.mapfile = commands.readarray = ctx => {
   if (!/^[A-Za-z_]\w*$/.test(name)) { ctx.err(`bash: ${ctx.name}: \`${name}': not a valid identifier\n`); return 1; }
   if (sh.readonly.has(name)) { ctx.err(`bash: ${ctx.name}: ${name}: readonly variable\n`); return 1; }
   const text = ctx.stdin;
-  if (text === null) { ctx.err(`bash: ${ctx.name}: HackTerm kann nicht auf Tastatureingaben warten - nutze: mapfile -t zeilen < datei\n`); return 1; }
+  if (text === null) { ctx.err(`bash: ${ctx.name}: HackTerm cannot wait for keyboard input - use: mapfile -t lines < file\n`); return 1; }
   const d = o.d === undefined ? '\n' : (o.d[0] ?? '\0');
   const items = [];
   let pos = 0;
@@ -1984,7 +1984,7 @@ commands.kill = ctx => {
       code = 1;
     } else if (t === '2048') {
       if (!sh.trapSignal(sig, ctx.io) && ['KILL', 'HUP', 'QUIT', 'ABRT', 'SEGV'].includes(sig)) {
-        ctx.err('bash: kill: Netter Versuch - die Shell, in der du sitzt, laesst sich in HackTerm nicht abschiessen. ;)\n');
+        ctx.err('bash: kill: Nice try - the shell you are sitting in cannot be killed in HackTerm. ;)\n');
       }
     } else rest.push(t);
   }
@@ -2119,15 +2119,15 @@ commands.type = ctx => {
 };
 
 Object.assign(MAN, {
-  declare: ['declare [-aAifFgprx] [NAME[=WERT]...]', 'Setzt Variablen mit Eigenschaften: -a Array, -A assoziatives Array (Schluessel statt Nummern), -i Ganzzahl (Zuweisungen werden gerechnet), -r schreibgeschuetzt, -x exportiert. -p zeigt Variablen, -f/-F zeigt Funktionen. In Funktionen sind die Variablen lokal. typeset ist dasselbe.', ['declare -i n=5*4; echo $n', 'declare -a ziele=(web01 db01); declare -p ziele', 'declare -A port=([ssh]=22 [http]=80); echo ${port[ssh]} ${!port[@]}', 'declare -F'], 'Skripte'],
-  readonly: ['readonly NAME[=WERT]...', 'Macht Variablen schreibgeschuetzt - Aendern und unset schlagen fehl.', ['readonly KEY=geheim; KEY=neu'], 'Skripte'],
-  set: ['set [-eux] [-o pipefail] [-- ARG...]', 'Shell-Optionen: -e bricht beim ersten Fehler ab, -u meckert ueber leere Variablen, -x zeigt jeden Befehl (+ ...), -o pipefail laesst Pipes scheitern, wenn ein Teil scheitert. set -- a b c setzt $1 $2 $3. +e usw. schaltet aus.', ['set -x; echo $HOME; set +x', 'set -- rot gruen; echo $2', 'set -o pipefail; false | true; echo $?'], 'Skripte'],
-  mapfile: ['mapfile [-t] [-n N] [-s N] [ARRAY]', 'Liest alle Zeilen von stdin in ein Array (Standard: MAPFILE). -t entfernt den Zeilenumbruch. readarray ist dasselbe.', ['mapfile -t zeilen < notes.txt; echo ${#zeilen[@]} Zeilen', 'ls | readarray -t dateien'], 'Skripte'],
-  getopts: ['getopts OPTSTRING NAME [ARG...]', 'Wertet Optionen wie -v -f datei aus, meist in einer while-Schleife. Ein : nach dem Buchstaben heisst "braucht ein Argument" ($OPTARG).', ['f() { while getopts "vf:" o; do echo "$o $OPTARG"; done; }; f -v -f log'], 'Skripte'],
-  trap: ['trap BEFEHL SIGNAL...', 'Fuehrt BEFEHL aus, wenn ein Signal kommt. EXIT laeuft am Ende eines Skripts, ERR nach jedem fehlgeschlagenen Befehl, INT bei Ctrl-C (^C), TERM/USR1/... bei kill -SIG $$. trap \'\' SIG ignoriert, trap - SIG entfernt, trap -p zeigt, trap -l listet Signale.', ["trap 'echo Aufraeumen' EXIT", "trap 'echo Fehler: $?' ERR; false", "trap 'echo Nix da!' INT   (dann ^C druecken)", "trap 'echo Signal!' USR1; kill -USR1 $$"], 'Skripte'],
-  pushd: ['pushd [VERZ]   popd   dirs [-v]', 'Verzeichnis-Stapel: pushd wechselt und merkt sich das alte Verzeichnis, popd springt zurueck, dirs zeigt den Stapel.', ['pushd /var/log; pushd /etc; dirs -v; popd; popd'], 'Skripte'],
-  jobs: ['BEFEHL &   jobs   wait [PID]', 'Startet einen Befehl im Hintergrund ($! ist seine PID). In HackTerm sind Hintergrund-Jobs sofort fertig; jobs zeigt sie, wait liefert ihren Exit-Code.', ['sleep 1 & echo PID $!; wait $!', 'false & wait $!; echo $?'], 'Skripte'],
-  unset: ['unset [-fv] NAME...', 'Loescht Variablen, Array-Elemente (unset arr[1]) oder Funktionen (-f).', ['x=1; unset x; echo "[$x]"', 'a=(1 2 3); unset a[1]; echo ${a[@]}'], 'Shell'],
+  declare: ['declare [-aAifFgprx] [NAME[=VALUE]...]', 'Sets variables with attributes: -a array, -A associative array (keys instead of numbers), -i integer (assignments are calculated), -r read-only, -x exported. -p shows variables, -f/-F shows functions. Inside functions the variables are local. typeset is the same thing.', ['declare -i n=5*4; echo $n', 'declare -a targets=(web01 db01); declare -p targets', 'declare -A port=([ssh]=22 [http]=80); echo ${port[ssh]} ${!port[@]}', 'declare -F'], 'Scripting'],
+  readonly: ['readonly NAME[=VALUE]...', 'Makes variables read-only - changing them or unset fails.', ['readonly KEY=secret; KEY=new'], 'Scripting'],
+  set: ['set [-eux] [-o pipefail] [-- ARG...]', 'Shell options: -e stops at the first error, -u complains about unset variables, -x shows every command (+ ...), -o pipefail makes a pipe fail if any part fails. set -- a b c sets $1 $2 $3. +e etc. turns an option off.', ['set -x; echo $HOME; set +x', 'set -- red green; echo $2', 'set -o pipefail; false | true; echo $?'], 'Scripting'],
+  mapfile: ['mapfile [-t] [-n N] [-s N] [ARRAY]', 'Reads all lines from stdin into an array (default: MAPFILE). -t strips the newline. readarray is the same thing.', ['mapfile -t lines < notes.txt; echo ${#lines[@]} lines', 'ls | readarray -t files'], 'Scripting'],
+  getopts: ['getopts OPTSTRING NAME [ARG...]', 'Parses options like -v -f file, usually in a while loop. A : after a letter means "takes an argument" ($OPTARG).', ['f() { while getopts "vf:" o; do echo "$o $OPTARG"; done; }; f -v -f log'], 'Scripting'],
+  trap: ['trap COMMAND SIGNAL...', 'Runs COMMAND when a signal arrives. EXIT runs at the end of a script, ERR after every failed command, INT on Ctrl-C (^C), TERM/USR1/... on kill -SIG $$. trap \'\' SIG ignores, trap - SIG removes, trap -p shows, trap -l lists signals.', ["trap 'echo Cleaning up' EXIT", "trap 'echo Error: $?' ERR; false", "trap 'echo Nope!' INT   (then press ^C)", "trap 'echo Signal!' USR1; kill -USR1 $$"], 'Scripting'],
+  pushd: ['pushd [DIR]   popd   dirs [-v]', 'Directory stack: pushd changes directory and remembers the old one, popd jumps back, dirs shows the stack.', ['pushd /var/log; pushd /etc; dirs -v; popd; popd'], 'Scripting'],
+  jobs: ['COMMAND &   jobs   wait [PID]', 'Starts a command in the background ($! is its PID). In HackTerm background jobs finish instantly; jobs shows them, wait returns their exit code.', ['sleep 1 & echo PID $!; wait $!', 'false & wait $!; echo $?'], 'Scripting'],
+  unset: ['unset [-fv] NAME...', 'Deletes variables, array elements (unset arr[1]) or functions (-f).', ['x=1; unset x; echo "[$x]"', 'a=(1 2 3); unset a[1]; echo ${a[@]}'], 'Shell'],
 });
 for (const k of ['typeset']) MAN[k] = MAN.declare;
 for (const k of ['readarray']) MAN[k] = MAN.mapfile;
@@ -2135,19 +2135,19 @@ for (const k of ['popd', 'dirs']) MAN[k] = MAN.pushd;
 for (const k of ['wait', 'fg', 'bg']) MAN[k] = MAN.jobs;
 
 Object.assign(MAN, {
-  if: ['if BEDINGUNG; then ...; [elif ...; then ...;] [else ...;] fi', 'Fuehrt Befehle nur aus, wenn die Bedingung (ein Befehl!) Exit-Code 0 liefert. Meist mit [ ... ] oder [[ ... ]].', ['if [ -f notes.txt ]; then echo da; else echo weg; fi', 'if grep -q Failed logs/auth.log; then echo Angriff; fi'], 'Skripte'],
-  for: ['for NAME in WOERTER; do ...; done', 'Wiederholt Befehle fuer jedes Wort. Auch: for ((i=0; i<5; i++)); do ...; done', ['for f in *.txt; do wc -l $f; done', 'for i in {1..3}; do echo Runde $i; done', 'for ((i=1; i<=3; i++)); do echo $i; done'], 'Skripte'],
-  while: ['while BEDINGUNG; do ...; done', 'Wiederholt, solange die Bedingung wahr ist (until: solange sie falsch ist). Mit read ideal, um Dateien zeilenweise zu lesen.', ['i=0; while [ $i -lt 3 ]; do echo $i; i=$((i+1)); done', 'while read -r zeile; do echo ">> $zeile"; done < notes.txt'], 'Skripte'],
-  until: ['until BEDINGUNG; do ...; done', 'Wie while, laeuft aber, bis die Bedingung wahr wird.', ['n=0; until [ $n -ge 3 ]; do n=$((n+1)); done; echo $n'], 'Skripte'],
-  case: ['case WORT in MUSTER) ...;; esac', 'Vergleicht ein Wort mit Mustern (*, ?, [..], a|b).', ['case $USER in root) echo Chef;; hack*) echo Operator;; *) echo Gast;; esac'], 'Skripte'],
-  function: ['NAME() { ...; }   oder   function NAME { ...; }', 'Definiert eine eigene Funktion. Argumente: $1, $2, $@, $#. Mit local bleiben Variablen in der Funktion, return setzt den Exit-Code.', ['gruss() { echo "Hallo $1"; }; gruss Neo', 'zaehle() { local n=$(wc -l < $1); echo "$1: $n"; }'], 'Skripte'],
-  read: ['read [-r] [-p TEXT] NAME...', 'Liest eine Zeile von stdin in Variablen (das letzte Wort bekommt den Rest). In HackTerm nur mit Pipe oder Umleitung.', ['echo "Neo 42" | { read name punkte; echo $punkte; }', 'while IFS=, read -r name alias stadt; do echo $name; done < documents/contacts.csv'], 'Skripte'],
-  local: ['local NAME[=WERT]', 'Macht eine Variable lokal zur aktuellen Funktion.', ['f() { local x=1; echo $x; }; f; echo "[$x]"'], 'Skripte'],
-  return: ['return [N]', 'Beendet eine Funktion mit Exit-Code N.', ['ist_root() { [ $(whoami) = root ]; return; }'], 'Skripte'],
-  break: ['break [N]', 'Verlaesst die innerste (oder N-te) Schleife.', ['for i in 1 2 3 4; do [ $i = 3 ] && break; echo $i; done'], 'Skripte'],
-  continue: ['continue [N]', 'Springt zum naechsten Schleifendurchlauf.', ['for i in 1 2 3; do [ $i = 2 ] && continue; echo $i; done'], 'Skripte'],
-  shift: ['shift [N]', 'Verschiebt die Argumente: $2 wird $1 usw.', ['f() { shift; echo "$@"; }; f a b c'], 'Skripte'],
-  let: ['let AUSDRUCK...', 'Rechnet mit Variablen, wie (( ... )).', ['let i=5*2; echo $i', 'x=1; ((x++)); echo $x'], 'Skripte'],
+  if: ['if CONDITION; then ...; [elif ...; then ...;] [else ...;] fi', 'Runs commands only if the condition (a command!) returns exit code 0. Usually with [ ... ] or [[ ... ]].', ['if [ -f notes.txt ]; then echo found; else echo missing; fi', 'if grep -q Failed logs/auth.log; then echo attack; fi'], 'Scripting'],
+  for: ['for NAME in WORDS; do ...; done', 'Repeats commands for each word. Also: for ((i=0; i<5; i++)); do ...; done', ['for f in *.txt; do wc -l $f; done', 'for i in {1..3}; do echo Round $i; done', 'for ((i=1; i<=3; i++)); do echo $i; done'], 'Scripting'],
+  while: ['while CONDITION; do ...; done', 'Repeats as long as the condition is true (until: as long as it is false). Paired with read, ideal for reading files line by line.', ['i=0; while [ $i -lt 3 ]; do echo $i; i=$((i+1)); done', 'while read -r line; do echo ">> $line"; done < notes.txt'], 'Scripting'],
+  until: ['until CONDITION; do ...; done', 'Like while, but runs until the condition becomes true.', ['n=0; until [ $n -ge 3 ]; do n=$((n+1)); done; echo $n'], 'Scripting'],
+  case: ['case WORD in PATTERN) ...;; esac', 'Matches a word against patterns (*, ?, [..], a|b).', ['case $USER in root) echo boss;; hack*) echo operator;; *) echo guest;; esac'], 'Scripting'],
+  function: ['NAME() { ...; }   or   function NAME { ...; }', 'Defines your own function. Arguments: $1, $2, $@, $#. local keeps variables inside the function, return sets the exit code.', ['greet() { echo "Hello $1"; }; greet Neo', 'count() { local n=$(wc -l < $1); echo "$1: $n"; }'], 'Scripting'],
+  read: ['read [-r] [-p TEXT] NAME...', 'Reads one line from stdin into variables (the last one gets the rest). In HackTerm only with a pipe or redirection.', ['echo "Neo 42" | { read name score; echo $score; }', 'while IFS=, read -r name alias city; do echo $name; done < documents/contacts.csv'], 'Scripting'],
+  local: ['local NAME[=VALUE]', 'Makes a variable local to the current function.', ['f() { local x=1; echo $x; }; f; echo "[$x]"'], 'Scripting'],
+  return: ['return [N]', 'Ends a function with exit code N.', ['is_root() { [ $(whoami) = root ]; return; }'], 'Scripting'],
+  break: ['break [N]', 'Leaves the innermost (or Nth) loop.', ['for i in 1 2 3 4; do [ $i = 3 ] && break; echo $i; done'], 'Scripting'],
+  continue: ['continue [N]', 'Jumps to the next loop iteration.', ['for i in 1 2 3; do [ $i = 2 ] && continue; echo $i; done'], 'Scripting'],
+  shift: ['shift [N]', 'Shifts the arguments: $2 becomes $1 and so on.', ['f() { shift; echo "$@"; }; f a b c'], 'Scripting'],
+  let: ['let EXPRESSION...', 'Does math with variables, like (( ... )).', ['let i=5*2; echo $i', 'x=1; ((x++)); echo $x'], 'Scripting'],
 });
 
 export { parentPath };

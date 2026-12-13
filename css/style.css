@@ -23,7 +23,7 @@ body[data-theme="mono"]  {
 html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; }
 body {
   color: var(--fg); font: var(--fs)/1.35 var(--font);
-  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 }
 button { font: inherit; color: inherit; }
 
@@ -54,8 +54,11 @@ button { font: inherit; color: inherit; }
 #term {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: 10px 12px 14px; text-shadow: 0 0 5px var(--glow);
+  font-size: var(--term-fs, var(--fs));
 }
-#out { white-space: pre-wrap; word-break: break-all; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Wrap at spaces first; only words longer than a line are broken. */
+#out { white-space: pre-wrap; overflow-wrap: anywhere; }
 #out .cmdline { color: var(--fg); }
 #line { display: flex; white-space: pre; align-items: baseline; }
 #prompt { flex: none; }

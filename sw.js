@@ -1,5 +1,5 @@
-// Offline cache for the app shell. Bump VERSION whenever files change.
-const VERSION = 'hackterm-v9';
+// Offline cache for the app shell. Bump VERSION whenever the list of files changes.
+const VERSION = 'hackterm-v10';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/shell.js', 'js/vfs.js', 'js/commands.js', 'js/awk.js', 'js/game.js', 'js/world.js', 'js/more.js', 'js/tips.js',
@@ -18,16 +18,31 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Network first so updates arrive when online; fall back to the cache offline.
+// Cache first, then refresh the cache in the background (stale-while-revalidate):
+// the app starts instantly even on a bad connection, and updates show up on the next start.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(
-    fetch(e.request)
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const cached = await cache.match(req, { ignoreSearch: true });
+    const fresh = fetch(req)
       .then(res => {
-        const copy = res.clone();
-        caches.open(VERSION).then(c => c.put(e.request, copy));
+        if (res.ok) cache.put(req, res.clone());
         return res;
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true })),
-  );
+      .catch(() => null);
+    if (cached) {
+      e.waitUntil(fresh);
+      return cached;
+    }
+    const res = await fresh;
+    if (res) return res;
+    // Offline and not cached: navigations fall back to the app itself.
+    if (req.mode === 'navigate') {
+      const shell = await cache.match('index.html');
+      if (shell) return shell;
+    }
+    return Response.error();
+  })());
 });
