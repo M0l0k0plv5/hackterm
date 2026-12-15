@@ -91,3 +91,7 @@ Covers the shell, the commands, the security fixes and a full playthrough of all
 | `js/world.js` | initial filesystem, processes, man pages |
 | `js/game.js` | missions, XP, ranks, achievements |
 | `js/app.js` | UI: rendering, input, nano editor, effects, storage |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
