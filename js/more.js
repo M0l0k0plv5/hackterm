@@ -1,6 +1,6 @@
 // Additional commands: text tools, hashing and hex dumps, compression, system info,
 // services, cron and a simulated network toolbox. Registers into the shared command table.
-import { normalize, baseName, now } from './vfs.js';
+import { baseName, now } from './vfs.js';
 import {
   commands, BUILTINS, Usage, C, opts, lines, pad, MON, DAY, UID, readAll, modeStr, toRegex, joinPath, tzAbbr,
 } from './commands.js';

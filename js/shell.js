@@ -1,6 +1,6 @@
 // Shell interpreter: lexer, parser, expansion and execution on top of the VFS.
-import { VFS, normalize, parentPath, baseName } from './vfs.js';
-import { commands, Usage, BUILTINS, opts, RAW } from './commands.js';
+import { VFS, normalize, baseName } from './vfs.js';
+import { commands, Usage, BUILTINS, opts, RAW, POSIX } from './commands.js';
 import './more.js'; // registers the additional commands
 import { FsError } from './vfs.js';
 import { buildWorld, initialProcs, MAN } from './world.js';
@@ -33,12 +33,28 @@ const restore = s => s.replace(/[\uE000-\uE005]/g, c => UNP[c]);
 const HAS_GLOB = /[\uE000-\uE002]/;
 const ELF = '\x7fELF';
 
+// Index of the `"` closing the one at i, or -1. $(...), ${...} and `...` inside may hold quotes of their own.
+function matchQuote(src, i) {
+  for (let j = i + 1; j < src.length; j++) {
+    const c = src[j];
+    if (c === '"') return j;
+    if (c === '\\') { j++; continue; }
+    if (c === '`') j = src.indexOf('`', j + 1);
+    else if (c === '$' && src[j + 1] === '(') j = matchParen(src, j + 1);
+    else if (c === '$' && src[j + 1] === '{') j = matchBrace(src, j + 1, true);
+    else continue;
+    if (j < 0) return -1;
+  }
+  return -1;
+}
+
 function matchParen(src, i) {
   let depth = 0;
   for (let j = i; j < src.length; j++) {
     const c = src[j];
     if (c === '\\') { j++; continue; }
     if (c === "'") { const k = src.indexOf("'", j + 1); if (k < 0) return -1; j = k; continue; }
+    if (c === '"') { const k = matchQuote(src, j); if (k < 0) return -1; j = k; continue; }
     if (c === '(') depth++;
     else if (c === ')' && --depth === 0) return j;
   }
@@ -46,13 +62,14 @@ function matchParen(src, i) {
 }
 
 // Index of the `}` closing the `{` at i, honouring quotes and nested braces.
-function matchBrace(src, i) {
+// quoted: inside double quotes, where a ' is an ordinary character.
+function matchBrace(src, i, quoted = false) {
   let depth = 0;
   for (let j = i; j < src.length; j++) {
     const c = src[j];
     if (c === '\\') { j++; continue; }
-    if (c === "'") { const k = src.indexOf("'", j + 1); if (k < 0) return -1; j = k; continue; }
-    if (c === '"') { let k = j + 1; while (k < src.length && src[k] !== '"') { if (src[k] === '\\') k++; k++; } j = k; continue; }
+    if (c === "'" && !quoted) { const k = src.indexOf("'", j + 1); if (k < 0) return -1; j = k; continue; }
+    if (c === '"') { const k = matchQuote(src, j); if (k < 0) return -1; j = k; continue; }
     if (c === '{') depth++;
     else if (c === '}' && --depth === 0) return j;
   }
@@ -104,9 +121,8 @@ export function lex(src) {
       w += src.slice(i, j + 1); has = true; i = j + 1; continue;
     }
     if (c === '"') {
-      let j = i + 1;
-      while (j < src.length && src[j] !== '"') { if (src[j] === '\\') j++; j++; }
-      if (j >= src.length) throw eof('"');
+      const j = matchQuote(src, i);
+      if (j < 0) throw eof('"');
       w += src.slice(i, j + 1); has = true; i = j + 1; continue;
     }
     if (c === '$' && src[i + 1] === '(') {
@@ -133,12 +149,15 @@ export function lex(src) {
       if (src[j - 1] === ')' && j - 1 > i + 1) { toks.push({ t: 'arith', v: src.slice(i + 2, j - 1), s: i, e: j + 1 }); i = j + 1; continue; }
     }
     if (!has && src.startsWith('[[', i) && /\s/.test(src[i + 2] ?? '\n')) {
-      let j = i + 2, q = null;
+      let j = i + 2;
       for (; j < src.length; j++) {
         const d = src[j];
-        if (q) { if (d === '\\' && q === '"') j++; else if (d === q) q = null; continue; }
         if (d === '\\') { j++; continue; }
-        if (d === "'" || d === '"') { q = d; continue; }
+        if (d === "'" || d === '"') {
+          j = d === '"' ? matchQuote(src, j) : src.indexOf("'", j + 1);
+          if (j < 0) throw eof(d);
+          continue;
+        }
         if (/\s/.test(d) && src.startsWith(']]', j + 1) && !/[^\s;&|)]/.test(src[j + 3] ?? ' ')) break;
       }
       if (j >= src.length) throw eof(']]');
@@ -420,6 +439,24 @@ function braceExpand(s) {
   return parts.flatMap(p => braceExpand(pre + p + post));
 }
 
+// Regex source for the bracket expression at i ([a-z], [!0-9], [[:digit:]]) and the index of its `]`, or null.
+function globBracket(s, i) {
+  let j = i + 1;
+  const not = s[j] === '!' || s[j] === '^';
+  if (not) j++;
+  const from = j;
+  if (s[j] === ']') j++; // a ] right at the start is an ordinary character
+  while (j < s.length && s[j] !== ']') {
+    const k = s.startsWith('[:', j) ? s.indexOf(':]', j) : -1;
+    j = k < 0 ? j + 1 : k + 2;
+  }
+  if (j >= s.length) return null;
+  const set = s.slice(from, j).replace(/^\]|\\/g, '\\$&').replace(/\[:(\w+):\]/g, (m, c) => POSIX[c] ?? '');
+  const re = `[${not ? '^' : ''}${set}]`;
+  try { new RegExp(re); } catch { return { re: '[^\\s\\S]', end: j }; } // [z-a] matches nothing
+  return { re, end: j };
+}
+
 // Regex source for a glob with expansion placeholders; quoted parts are already literal.
 function globSource(seg, lazy = false) {
   let re = '';
@@ -428,14 +465,9 @@ function globSource(seg, lazy = false) {
     if (c === P['*']) re += lazy ? '[\\s\\S]*?' : '[\\s\\S]*';
     else if (c === P['?']) re += '[\\s\\S]';
     else if (c === P['[']) {
-      const j = seg.indexOf(']', i + 2);
-      if (j < 0) re += '\\[';
-      else {
-        let body = restore(seg.slice(i + 1, j));
-        if (body[0] === '!') body = '^' + body.slice(1);
-        re += '[' + body.replace(/\\/g, '\\\\') + ']';
-        i = j;
-      }
+      const b = globBracket(restore(seg), i);
+      if (!b) re += '\\[';
+      else { re += b.re; i = b.end; }
     } else re += restore(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
   return re;
@@ -849,7 +881,8 @@ export class Shell {
     return out.replace(/\n+$/, '');
   }
 
-  dollar(raw, i) {
+  // quoted: inside double quotes or a here-document.
+  dollar(raw, i, quoted = false) {
     const n = raw[i + 1];
     if (n === '(') {
       const j = matchParen(raw, i + 1);
@@ -859,7 +892,7 @@ export class Shell {
       return [this.capture(inner), j + 1];
     }
     if (n === '{') {
-      const j = matchBrace(raw, i + 1);
+      const j = matchBrace(raw, i + 1, quoted);
       if (j < 0) return ['$', i + 1];
       return [this.paramExpand(raw.slice(i + 2, j)), j + 1];
     }
@@ -889,6 +922,7 @@ export class Shell {
       if (c === '\\') { cur += raw[i + 1] ?? ''; has = true; i += 2; continue; }
       if (c === "'") {
         const j = raw.indexOf("'", i + 1);
+        if (j < 0) { cur += c; has = true; i++; continue; } // "${x:-it's}"
         cur += raw.slice(i + 1, j); has = true; i = j + 1; continue;
       }
       if (c === '"') {
@@ -901,14 +935,14 @@ export class Shell {
             this.quotedList(mm).forEach((a, k) => { if (k > 0) { fields.push(cur); cur = ''; } cur += a; });
             i += mm[0].length;
           }
-          else if (q === '$') { const [t, n] = this.dollar(raw, i); cur += t; i = n; }
-          else if (q === '`') { const j = raw.indexOf('`', i + 1); cur += this.capture(raw.slice(i + 1, j)); i = j + 1; }
+          else if (q === '$') { const [t, n] = this.dollar(raw, i, true); cur += t; i = n; }
+          else if (q === '`' && raw.includes('`', i + 1)) { const j = raw.indexOf('`', i + 1); cur += this.capture(raw.slice(i + 1, j)); i = j + 1; }
           else { cur += q; i++; }
         }
         has = true; i++; continue;
       }
       if (c === '$') { const [t, n] = this.dollar(raw, i); unquoted(t); i = n; continue; }
-      if (c === '`') { const j = raw.indexOf('`', i + 1); unquoted(this.capture(raw.slice(i + 1, j))); i = j + 1; continue; }
+      if (c === '`' && raw.includes('`', i + 1)) { const j = raw.indexOf('`', i + 1); unquoted(this.capture(raw.slice(i + 1, j))); i = j + 1; continue; }
       if (c === '~' && i === 0 && (raw.length === 1 || raw[1] === '/')) { cur += this.env.HOME || '/'; has = true; i++; continue; }
       cur += P[c] || c; has = true; i++;
     }
@@ -964,7 +998,7 @@ export class Shell {
       err: s => { if (stderr.length < 4096) stderr += s; this.write(s, 'err'); },
     };
     if (this.pending === null && /(^|[\s;&|])!!/.test(line) && this.history.length) {
-      line = line.replace(/!!/g, this.history[this.history.length - 1]);
+      line = line.replace(/!!/g, () => this.history[this.history.length - 1]);
       this.write(line + '\n', 'out');
     }
     const src = this.pending !== null ? this.pending + '\n' + line : line;
@@ -1301,7 +1335,7 @@ export class Shell {
     while (i < body.length) {
       const q = body[i];
       if (q === '\\' && '$`\\'.includes(body[i + 1])) { out += body[i + 1]; i += 2; }
-      else if (q === '$') { const [t, n] = this.dollar(body, i); out += t; i = n; }
+      else if (q === '$') { const [t, n] = this.dollar(body, i, true); out += t; i = n; }
       else if (q === '`') {
         const j = body.indexOf('`', i + 1);
         if (j < 0) { out += q; i++; } else { out += this.capture(body.slice(i + 1, j)); i = j + 1; }
@@ -2149,5 +2183,3 @@ Object.assign(MAN, {
   shift: ['shift [N]', 'Shifts the arguments: $2 becomes $1 and so on.', ['f() { shift; echo "$@"; }; f a b c'], 'Scripting'],
   let: ['let EXPRESSION...', 'Does math with variables, like (( ... )).', ['let i=5*2; echo $i', 'x=1; ((x++)); echo $x'], 'Scripting'],
 });
-
-export { parentPath };

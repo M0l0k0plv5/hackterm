@@ -79,7 +79,8 @@ t('not found', 'foo', 'bash: foo: command not found\n', { err: true, code: 127 }
 }
 t('syntax', 'echo a | | b', /syntax error/, { err: true, code: 2 });
 t('syntax2', '| ls', "bash: syntax error near unexpected token `|'\n", { err: true });
-t('unclosed subst', 'echo $(echo "abc)', /unexpected EOF/, { err: true });
+t('unclosed quote in subst', 'echo $(echo "abc)', ''); // waits for the rest, as bash does
+t('unclosed quote in subst, continued', '")', 'abc)\n', { pre: ['echo $(echo "abc)'] });
 t('alias', 'alias hi="echo hello"; hi there', 'hello there\n');
 t('ll alias', 'll notes.txt', /^-rw-r--r-- 1 hacker/);
 t('history !!', '!!', 'echo one\none\n', { pre: ['echo one'], sh: undefined, }) ;
@@ -708,6 +709,23 @@ const cases = [
   ok = ok && exec(sh, 'font 99').code === 2 && exec(sh, 'font huge').code === 2 && sh.request === null;
   if (ok) pass++; else { fail++; console.log('FAIL font'); }
 }
+
+// --- nested quotes, bracket expressions, inputs that used to hang ---
+t('quotes in $() in quotes', `x="$(echo "a  b")"; echo "[$x]"`, '[a  b]\n');
+t('apostrophe in $()', `echo $(echo "it's")`, "it's\n");
+t('paren in quotes in $()', `echo $(echo ")")`, ')\n');
+t('apostrophe in array', `a=(1 "it's"); echo "\${a[1]}"`, "it's\n");
+t('apostrophe in quoted default', `echo "\${nope:-it's}"`, "it's\n");
+t('quotes in backticks in quotes', 'echo "`echo "a b"`"', 'a b\n');
+t('[[ with nested quotes', `[[ "$(echo "a ]] b")" == "a ]] b" ]] && echo ok`, 'ok\n');
+t('glob class', 'touch a1 ab; echo a[[:digit:]] a[^[:digit:]] a[!0-9]', 'a1 ab ab\n');
+t('glob ] first', 'touch "x]"; echo x[]a]', 'x]\n');
+t('case class', 'case 5 in [[:digit:]]) echo digit;; *) echo no;; esac', 'digit\n');
+t('glob reversed range', 'echo [z-a]', '[z-a]\n');
+t('!! keeps $$', '!!', 'echo $$\n2048\n', { pre: ['echo $$'] });
+t('head -n -N', 'seq 5 | head -n -2', '1\n2\n3\n');
+t('seq decimals', 'seq 0 0.1 0.4', '0.0\n0.1\n0.2\n0.3\n0.4\n');
+t('head -n -N short', 'seq 2 | head -n -5', '');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

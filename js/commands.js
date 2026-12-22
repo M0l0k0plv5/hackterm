@@ -105,7 +105,7 @@ function lsDate(ts) {
   return `${MON[d.getMonth()]} ${pad(d.getDate(), 2, ' ')} ${old ? ' ' + d.getFullYear() : pad(d.getHours()) + ':' + pad(d.getMinutes())}`;
 }
 
-const POSIX = {
+export const POSIX = {
   digit: '0-9', alpha: 'A-Za-z', alnum: 'A-Za-z0-9', upper: 'A-Z', lower: 'a-z',
   space: ' \\t\\n\\r', xdigit: '0-9A-Fa-f', punct: '!-\\/:-@\\[-`{-~',
 };
@@ -327,19 +327,20 @@ commands.cat = ctx => {
 commands.less = commands.more = ctx => { for (const f of readAll(ctx, ctx.args.filter(a => a[0] !== '-'))) ctx.out(f.text); };
 
 function headTail(ctx, tail) {
-  const args = ctx.args.flatMap(a => (/^-\d+$/.test(a) ? ['-n', a.slice(1)] : [a]));
+  const args = ctx.args.flatMap((a, i) => (/^-\d+$/.test(a) && !/^(-[nc]|--lines)$/.test(ctx.args[i - 1] ?? '') ? ['-n', a.slice(1)] : [a]));
   const { o, rest } = opts({ args }, 'qvf', 'nc', { '--lines': 'n' });
-  let n = 10, from = false;
+  let n = 10, from = false, butLast = false;
   if (o.n !== undefined) {
     if (!/^[+-]?\d+$/.test(o.n)) { ctx.err(`${ctx.name}: invalid number of lines: '${o.n}'\n`); return 1; }
     from = tail && o.n[0] === '+';
+    butLast = !tail && o.n[0] === '-'; // head -n -2: all but the last 2
     n = Math.abs(parseInt(o.n));
   }
   const files = readAll(ctx, rest);
   files.forEach((f, i) => {
     if (files.length > 1 || o.v) ctx.out(`${i ? '\n' : ''}==> ${f.name === '-' ? 'standard input' : f.name} <==\n`);
     const l = lines(f.text);
-    const sel = tail ? (from ? l.slice(n - 1) : n ? l.slice(-n) : []) : l.slice(0, n);
+    const sel = tail ? (from ? l.slice(n - 1) : n ? l.slice(-n) : []) : l.slice(0, butLast ? Math.max(0, l.length - n) : n);
     if (sel.length) ctx.out(sel.join('\n') + '\n');
   });
 }
@@ -1089,12 +1090,16 @@ commands.base64 = ctx => {
 };
 
 commands.seq = ctx => {
-  const n = ctx.args.filter(a => /^-?\d+(\.\d+)?$/.test(a)).map(Number);
+  const given = ctx.args.filter(a => /^-?\d+(\.\d+)?$/.test(a)), n = given.map(Number);
   if (!n.length) throw new Usage('missing operand');
   const [first, step, last] = n.length === 1 ? [1, 1, n[0]] : n.length === 2 ? [n[0], 1, n[1]] : n;
   if (!step) return 1;
   let out = '';
-  for (let v = first, k = 0; (step > 0 ? v <= last : v >= last) && k < 10000; v += step, k++) out += v + '\n';
+  // Each value is counted from the first one, so 0.1 steps don't pile up rounding errors.
+  const places = Math.min(20, Math.max(...given.slice(0, 2).map(a => (a.split('.')[1] ?? '').length)));
+  const digits = given.length > 1 ? places : 0;
+  const count = Math.min(10000, Math.floor((last - first) / step + 1e-9) + 1);
+  for (let k = 0; k < count; k++) out += (first + k * step).toFixed(digits) + '\n';
   ctx.out(out);
 };
 
@@ -1159,8 +1164,7 @@ commands.find = ctx => {
       if (tests.every(t => t(e))) hits.push(e);
     }
   }
-  const sel = maxd === Infinity ? hits : hits;
-  for (const e of del ? [...sel].reverse() : sel) {
+  for (const e of del ? [...hits].reverse() : hits) {
     if (print) ctx.out(e.disp + '\n');
     if (exec) { if (ctx.sh.execArgv(exec.map(x => x.split('{}').join(e.disp)), { ...ctx.io, stdin: null })) code = 1; }
     if (del) { try { ctx.fs.remove(e.path); } catch (er) { ctx.err(`find: cannot delete ‘${e.disp}’: ${er.message}\n`); code = 1; } }
@@ -1406,7 +1410,6 @@ function killPid(ctx, pid) {
   return true;
 }
 commands.kill = ctx => {
-  if (ctx.args[0] === '-l') { ctx.out(' 1) SIGHUP\t 2) SIGINT\t 3) SIGQUIT\t 9) SIGKILL\t15) SIGTERM\n'); return 0; }
   const a = ctx.args.filter((x, i) => !(x.startsWith('-') || ctx.args[i - 1] === '-s'));
   if (!a.length) { ctx.err('kill: usage: kill [-s sigspec | -n signum | -sigspec] pid\n'); return 2; }
   for (const x of a) {
@@ -1529,7 +1532,6 @@ commands.export = ctx => {
     sh.exported.add(k);
   }
 };
-commands.unset = ctx => { for (const k of ctx.args) { delete ctx.sh.env[k]; ctx.sh.exported.delete(k); } };
 commands.alias = ctx => {
   const sh = ctx.sh;
   if (!ctx.args.length) { for (const k of Object.keys(sh.aliases).sort()) ctx.out(`alias ${k}='${sh.aliases[k]}'\n`); return; }
