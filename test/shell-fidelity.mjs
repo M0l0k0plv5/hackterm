@@ -1,6 +1,7 @@
 // Shell and command behaviour checked against real bash and GNU tools, run with: node test/shell-fidelity.mjs
 import { Shell } from '../js/shell.js';
 import '../js/more.js';
+import { MAN } from '../js/world.js';
 
 let pass = 0, fail = 0;
 function run(line, pre = []) {
@@ -103,6 +104,32 @@ for (const line of ['x=aa; while :; do x=$x$x; done', 'echo a > f; while :; do c
   try { run(line); } catch (e) { error = e; }
   const ms = performance.now() - t0;
   check('ends in time: ' + line.slice(0, 60), !error && ms < 5000, `${error ?? ''} ${Math.round(ms)} ms`);
+}
+
+// --- man pages: every example works, every listed option of a command is accepted ---
+for (const [name, m] of Object.entries(MAN)) {
+  if (!m[4]) continue;
+  for (const x of m[2]) {
+    const sh = new Shell();
+    let err = '';
+    sh.write = (s, kind) => { if (kind === 'err') err += s; };
+    sh.run('echo a > a.txt; echo b > b.txt');
+    err = '';
+    sh.run(x);
+    check(`man ${name}: ${x}`, !err.replace(/.*Permission denied\n/g, ''), err);
+  }
+}
+const accepts = {
+  ls: o => `ls ${o}`, cat: o => `cat ${o} f`, wc: o => `wc ${o} f`, uniq: o => `uniq ${o.replace('N', '1')} f`, diff: o => `diff ${o} f f`,
+  grep: o => (/^-[ef]/.test(o) ? `grep ${o.replace('PAT', 'a').replace('FILE', 'f')} f` : `grep ${o.replace('N', '1').replace('GLOB', '"*"')} a f`),
+  sort: o => `sort ${o.replace(/N/g, '1').replace('SEP', ':').replace('FILE', 'out')} f`, xargs: o => `xargs ${o.replace('N', '1').replace('SEP', ',')} echo < f`,
+  find: o => `find . ${o.replace('f|d|l', 'f').replace('PAT', 'f').replace('FILE', 'f').replace('NAME', 'hacker').replace('N', '1').replace('CMD', 'echo').replace('FMT', '%p').replace('TEST', '-empty').replace('T1', '-empty').replace('T2', '-empty')}`,
+};
+for (const [name, make] of Object.entries(accepts)) {
+  for (const [o] of MAN[name][4]) {
+    const r = run(make(o), ['echo a > f']);
+    check(`man ${name} ${o}`, !r.err || (name === 'xargs' && o === '-t'), `${make(o)}: ${r.err}`); // xargs -t writes to stderr
+  }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

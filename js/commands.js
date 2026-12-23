@@ -2607,6 +2607,10 @@ commands.man = ctx => {
   if (!m) { ctx.err(`No manual entry for ${n}\n`); return 16; }
   const B = ctx.tty ? C.b : '', R = ctx.tty ? C.r : '';
   let s = `${B}NAME${R}\n    ${n} - ${m[1]}\n\n${B}SYNOPSIS${R}\n    ${m[0]}\n`;
+  if (m[4]) {
+    const w = Math.max(...m[4].map(([o]) => (o.length <= 11 ? o.length : 0)));
+    s += `\n${B}OPTIONS${R}\n` + m[4].map(([o, t]) => `    ${B}${o.padEnd(w)}${R}  ${t}`).join('\n') + '\n';
+  }
   if (m[2].length) s += `\n${B}EXAMPLES${R}\n` + m[2].map(x => `    ${ctx.tty ? C.green : ''}$ ${x}${R}`).join('\n') + '\n';
   ctx.out(s);
 };
