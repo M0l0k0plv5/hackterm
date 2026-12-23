@@ -2,7 +2,8 @@
 // services, cron and a simulated network toolbox. Registers into the shared command table.
 import { baseName, now } from './vfs.js';
 import {
-  commands, BUILTINS, Usage, C, opts, lines, pad, MON, DAY, UID, readAll, modeStr, toRegex, joinPath, tzAbbr,
+  commands, BUILTINS, Usage, C, opts, lines, pad, MON, DAY, UID, readAll, modeStr, toRegex, joinPath, tzAbbr, runProgram, isIp,
+  strftime, resolveHost as resolve,
 } from './commands.js';
 import { MAN, HOSTS, SITES, initialProcs } from './world.js';
 
@@ -67,7 +68,7 @@ commands.column = ctx => {
   const text = readAll(ctx, rest).map(f => f.text).join('');
   const rows = lines(text).filter(l => l.trim());
   if (o.t) {
-    const sep = o.s ? new RegExp('[' + o.s.replace(/[\]\\^-]/g, '\\$&') + ']+') : /\s+/;
+    const sep = o.s ? new RegExp('[' + o.s.replace(/[\]\\^-]/g, '\\$&') + ']') : /\s+/;
     const cells = rows.map(r => (o.s ? r : r.trim()).split(sep));
     const w = [];
     for (const r of cells) r.forEach((c, i) => { w[i] = Math.max(w[i] ?? 0, [...c].length); });
@@ -577,6 +578,45 @@ commands.time = ctx => {
   return code;
 };
 
+// Commands that start another command: the shell's own builtins are unknown to them.
+const start = (ctx, argv) => runProgram(ctx, argv, ctx.io, n => { ctx.err(`${ctx.name}: failed to run command '${n}': No such file or directory\n`); return 127; });
+
+commands.timeout = ctx => {
+  const { rest } = opts(ctx, 'vf', 'ks', { '--signal': 's', '--kill-after': 'k', '--preserve-status': '_', '--foreground': 'f', '--verbose': 'v' }, true);
+  if (rest.length < 2) throw new Usage('missing operand', { code: 125 });
+  const m = /^(\d+\.?\d*|\.\d+)([smhd]?)$/.exec(rest[0]);
+  if (!m) throw new Usage(`invalid time interval '${rest[0]}'`, { code: 125 });
+  // Nothing takes real time here, but `timeout 2 sleep 10` should end like it does on a real system.
+  const limit = m[1] * ({ m: 60, h: 3600, d: 86400 }[m[2]] ?? 1);
+  if (rest[1] === 'sleep' && limit > 0) {
+    const secs = rest.slice(2).reduce((n, x) => n + parseFloat(x) * ({ m: 60, h: 3600, d: 86400 }[x.slice(-1)] ?? 1), 0);
+    if (secs > limit) return 124;
+  }
+  return start(ctx, rest.slice(1));
+};
+commands.nohup = ctx => {
+  if (!ctx.args.length) throw new Usage('missing operand', { code: 125 });
+  if (!ctx.tty) return start(ctx, ctx.args);
+  // On a terminal the output goes to nohup.out.
+  ctx.err("nohup: ignoring input and appending output to 'nohup.out'\n");
+  const path = ctx.p('nohup.out');
+  ctx.fs.writeFile(path, '', true);
+  const out = s => ctx.fs.writeFile(path, s, true);
+  return runProgram(ctx, ctx.args, { ...ctx.io, out, err: out, tty: false }, n => { ctx.err(`nohup: failed to run command '${n}': No such file or directory\n`); return 127; });
+};
+commands.nproc = ctx => { ctx.out('4\n'); };
+commands.tty = ctx => {
+  if (ctx.io.in) { if (!ctx.args.includes('-s')) ctx.out('not a tty\n'); return 1; }
+  ctx.out('/dev/pts/0\n');
+};
+
+commands.strings = ctx => {
+  const args = ctx.args.map(a => a.replace(/^-(\d+)$/, '-n$1'));
+  const { o, rest } = opts({ args }, 'a', 'n', { '--bytes': 'n', '--all': 'a' });
+  const n = Math.min(Math.max(parseInt(o.n ?? '4', 10) || 4, 1), 1000);
+  for (const f of readAll(ctx, rest)) for (const m of f.text.match(new RegExp(`[\\t -~]{${n},}`, 'g')) ?? []) ctx.out(m + '\n');
+};
+
 // ====================================================================================
 // users, hardware, kernel
 // ====================================================================================
@@ -865,15 +905,6 @@ const REVERSE = {
 // User input indexes these tables; see the matching note in world.js.
 for (const table of [PORTS, SERVICE_NAMES, REVERSE, SERVICES, MEMBER]) Object.setPrototypeOf(table, null);
 
-const isIp = s => /^\d{1,3}(\.\d{1,3}){3}$/.test(s);
-// Resolve a host name or IP; null means "Name or service not known".
-function resolve(host) {
-  if (!host) return null;
-  const h = host.replace(/\.$/, '').toLowerCase();
-  if (HOSTS[h]) return HOSTS[h];
-  if (isIp(h)) return h;
-  return null;
-}
 const isPublic = ip => !/^(127\.|10\.|192\.168\.)/.test(ip);
 const latency = ip => (ip.startsWith('127.') ? 0.00004 : ip.startsWith('192.168.') ? 0.0012 : ip.startsWith('10.') ? 0.0006 : 0.014);
 const stamp = () => {
@@ -1163,6 +1194,12 @@ Object.assign(MAN, {
   chgrp: ['chgrp [-R] GROUP FILE...', 'Changes the group of a file. Normal users may only give their own files to groups they belong to.', ['chgrp sudo notes.txt', 'ls -l notes.txt'], 'Permissions'],
   umask: ['umask [-S] [MASK]', 'Shows or sets the mask for new files. 022 -> files 644, directories 755. 077 -> only you have access.', ['umask', 'umask -S', 'umask 077; touch private.txt; ls -l private.txt'], 'Permissions'],
   mktemp: ['mktemp [-d] [TEMPLATE]', 'Creates a temporary file (or a directory with -d) with a random name in /tmp and prints the path.', ['mktemp', 'tmp=$(mktemp -d); echo $tmp'], 'Managing files'],
+  timeout: ['timeout SECONDS COMMAND', 'Runs COMMAND and stops it after SECONDS. The exit code is 124 if the time ran out.', ['timeout 5 ping -c 2 localhost', 'timeout 1 sleep 5; echo $?'], 'Processes'],
+  nohup: ['nohup COMMAND [&]', 'Runs COMMAND so that it survives closing the terminal. The output goes to nohup.out.', ['nohup echo done; cat nohup.out'], 'Processes'],
+  nproc: ['nproc', 'Shows the number of CPU cores.', ['nproc'], 'System'],
+  tty: ['tty', 'Shows which terminal you are on.', ['tty'], 'System'],
+  strings: ['strings [-n N] FILE...', 'Prints the readable text inside a binary file (at least 4 characters, or N).', ['strings /usr/bin/ls | head'], 'Reading files'],
+  cmp: ['cmp [-s] FILE1 FILE2', 'Compares two files byte by byte and shows the first difference. -s only sets the exit code.', ['cmp a.txt b.txt && echo same'], 'Searching'],
   who: ['who [-b] [am i]', 'Shows who is logged in. -b shows the last boot.', ['who', 'who -b'], 'System'],
   w: ['w', 'Who is logged in and what are they doing? With uptime and load.', ['w'], 'System'],
   last: ['last [-n N]', 'Shows the latest logins and reboots.', ['last', 'last -n 2'], 'System'],

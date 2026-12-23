@@ -15,7 +15,7 @@ for fullscreen, offline use and a save that Safari doesn't clear.
   quoting, aliases, history `!!`, tab completion, scripts with `$1`, `./script.sh` and the execute bit.
 - **Scripting**: `if/elif/else`, `for` (also `for ((i=0; i<3; i++))`), `while`, `until`, `case`, functions
   with `local`/`return`, `break`/`continue`, `read` (`while read ...; done < file`), here-documents `<<EOF`,
-  here-strings `<<<`, `[[ ... ]]`, `(( ... ))`, subshells `( ... )` and groups `{ ...; }`. Unfinished input
+  here-strings `<<<`, process substitution `<(...)`, `[[ ... ]]`, `(( ... ))`, subshells `( ... )` and groups `{ ...; }`. Unfinished input
   continues on a `> ` prompt; runaway loops and recursion are stopped by a step, loop and time budget.
 - **Parameter expansion & arrays**: `${v:-default}` `${v:=x}` `${v:?msg}` `${v:+x}`, `${f%.gz}` `${p##*/}`,
   `${v/old/new}` `${v:1:3}` `${v^^}` `${#v}` `${!ref}`; indexed arrays `a=(x y)`, `a+=(z)`, `"${a[@]}"`,
@@ -40,12 +40,14 @@ for fullscreen, offline use and a save that Safari doesn't clear.
   commands (`dir`, `ipconfig`), `cd` into a file, missing `./` or `chmod +x`, `x = 5`, `[-f x]`, misspelt paths,
   missing permissions. Generic tips stop after three showings; `tips off` turns it off. `cheat` shows a cheat sheet
   of every chapter reached so far.
+- **Practice**: `practice` gives short random tasks from the missions already finished; any solution counts.
+  `recover` puts back files the current mission needs if they were deleted or damaged.
 - **Progress that survives**: the save is stored locally and the browser is asked to keep it. `backup` prints your
   progress as a short code (and copies it), `restore CODE` brings it back on another device. Missions are saved by id,
-  so new missions can be added without breaking existing saves.
+  so new missions can be added without breaking existing saves. Two open tabs share one save without overwriting each other.
 - **Hacker look**: CRT scanlines, glow, boot sequence, `cmatrix`, themes (`theme amber|cyan|red|mono`),
   text size (`font small|medium|large|10-20`). Text wraps at word boundaries, and the logo adapts to narrow screens.
-- **iPhone**: special-key bar (TAB, arrows, `| > ~ * $` ..., plus a `#+=` set with `${} [@] { } [ ] ( ) ; # % =` that wraps a selection in pairs), keyboard-aware layout, safe areas,
+- **iPhone**: special-key bar (TAB, arrows, `| > ~ * $` ..., plus a `#+=` set with `${} [@] { } [ ] ( ) ; # % =` that wraps a selection in pairs), which also works in `nano`, keyboard-aware layout, safe areas,
   "Add to Home Screen" for fullscreen and offline use. The service worker serves the cached app first and updates it
   in the background, so it starts instantly even on a bad connection.
 - **Screen readers**: only the output of each command is announced, not the boot sequence or old output.
@@ -74,10 +76,10 @@ can still make the own tab slow, as in any browser regex engine.
 ## Tests
 
 ```sh
-node test/test.mjs
+node test/test.mjs            # shell, commands, security fixes, full playthrough of all missions
+node test/missions.mjs        # accepted and rejected solutions per mission, recover, practice, tips
+node test/shell-fidelity.mjs  # behaviour checked against real bash and GNU tools
 ```
-
-Covers the shell, the commands, the security fixes and a full playthrough of all missions.
 
 ## Structure
 

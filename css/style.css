@@ -6,14 +6,14 @@
   --dim: #1f9e40;
   --glow: rgba(51, 255, 102, 0.55);
   --red: #ff5c57; --green: #5af78e; --yellow: #f3f99d; --blue: #57c7ff;
-  --magenta: #ff6ac1; --cyan: #9aedfe; --gray: #5f7f68;
+  --magenta: #ff6ac1; --cyan: #9aedfe; --gray: #6c9177;
   --font: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
   --fs: 14px;
   --vh: 100dvh;
 }
-body[data-theme="amber"] { --bg: #0c0700; --bg2: #160d00; --fg: #ffb000; --dim: #a87400; --glow: rgba(255, 176, 0, .5); --gray: #8a6a30; --green: #ffd27a; --blue: #ffc04d; --cyan: #ffe0a0; }
-body[data-theme="cyan"]  { --bg: #00080c; --bg2: #001018; --fg: #3df0ff; --dim: #1d97a3; --glow: rgba(61, 240, 255, .5); --gray: #4f7a80; --green: #9ff8ff; --blue: #6fb8ff; }
-body[data-theme="red"]   { --bg: #0c0203; --bg2: #160406; --fg: #ff3b4e; --dim: #a3202e; --glow: rgba(255, 59, 78, .5); --gray: #85505a; --green: #ff8a95; --blue: #ff6b7a; --cyan: #ffb3ba; }
+body[data-theme="amber"] { --bg: #0c0700; --bg2: #160d00; --fg: #ffb000; --dim: #a87400; --glow: rgba(255, 176, 0, .5); --gray: #a88240; --green: #ffd27a; --blue: #ffc04d; --cyan: #ffe0a0; }
+body[data-theme="cyan"]  { --bg: #00080c; --bg2: #001018; --fg: #3df0ff; --dim: #1d97a3; --glow: rgba(61, 240, 255, .5); --gray: #5f9098; --green: #9ff8ff; --blue: #6fb8ff; }
+body[data-theme="red"]   { --bg: #0c0203; --bg2: #160406; --fg: #ff3b4e; --dim: #e2384a; --glow: rgba(255, 59, 78, .5); --gray: #b57480; --green: #ff8a95; --blue: #ff6b7a; --cyan: #ffb3ba; }
 body[data-theme="mono"]  {
   --bg: #050505; --bg2: #101010; --fg: #e6e6e6; --dim: #8a8a8a; --glow: rgba(255, 255, 255, .25);
   --red: var(--fg); --green: var(--fg); --yellow: var(--fg); --blue: var(--fg); --magenta: var(--fg); --cyan: var(--fg); --gray: var(--dim);
@@ -38,8 +38,11 @@ button { font: inherit; color: inherit; }
 #hud {
   display: flex; align-items: center; gap: 12px; padding: 8px 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--fg) 35%, transparent);
-  text-shadow: 0 0 6px var(--glow); cursor: pointer; user-select: none; flex: none;
+  text-shadow: 0 0 6px var(--glow); cursor: pointer; -webkit-user-select: none; user-select: none; flex: none;
 }
+#hud:focus-visible, button:focus-visible { outline: 2px solid var(--fg); outline-offset: -3px; }
+/* Landscape with the keyboard open: every line counts. */
+body.compact #hud, body.compact .ed-head { display: none; }
 .logo { font-weight: 800; letter-spacing: 2px; font-size: 15px; }
 .logo span { color: var(--bg); background: var(--fg); padding: 0 3px; margin-left: 2px; text-shadow: none; }
 .hud-mid { flex: 1; min-width: 0; }
@@ -52,7 +55,7 @@ button { font: inherit; color: inherit; }
 
 /* ---- terminal ---- */
 #term {
-  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  flex: 1; overflow: hidden auto; -webkit-overflow-scrolling: touch;
   padding: 10px 12px 14px; text-shadow: 0 0 5px var(--glow);
   font-size: var(--term-fs, var(--fs));
 }
@@ -62,6 +65,9 @@ button { font: inherit; color: inherit; }
 #out .cmdline { color: var(--fg); }
 #line { display: flex; white-space: pre; align-items: baseline; }
 #prompt { flex: none; }
+#line.wide { flex-wrap: wrap; }
+#line.wide #prompt { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+#line.wide #cmd { flex-basis: 100%; }
 #cmd {
   flex: 1; min-width: 2ch; border: 0; outline: 0; padding: 0; margin: 0;
   background: transparent; color: var(--fg); font: inherit; caret-color: var(--fg);
@@ -82,12 +88,17 @@ body[data-theme="green"] .c-green.b { color: #7dffa0; }
   background: color-mix(in srgb, var(--bg) 85%, #000);
   border-top: 1px solid color-mix(in srgb, var(--fg) 30%, transparent);
 }
+/* The home indicator is behind the open keyboard: no gap needed. */
+body.kbd #keys { padding-bottom: 6px; }
 #keys::-webkit-scrollbar { display: none; }
 #keys button {
   flex: none; min-width: 40px; height: 36px; padding: 0 8px;
   background: transparent; border: 1px solid var(--dim); border-radius: 4px;
   color: var(--fg); text-shadow: 0 0 5px var(--glow); font-size: 15px; touch-action: manipulation;
+  position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
+/* The touch area includes the gaps around the key. */
+#keys button::after { content: ""; position: absolute; inset: -7px -3px; }
 #keys button:active { background: var(--fg); color: var(--bg); text-shadow: none; }
 /* Two symbol sets share one row: the plain shell set and the scripting set (#+=). */
 #keys:not(.alt) button[data-set="b"] { display: none; }
@@ -97,7 +108,7 @@ body[data-theme="green"] .c-green.b { color: #7dffa0; }
 /* ---- nano editor ---- */
 #editor {
   position: fixed; inset: 0 0 auto 0; height: var(--vh); z-index: 20; display: flex; flex-direction: column;
-  background: var(--bg); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--bg); padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 #editor[hidden] { display: none; }
 .ed-head { display: flex; justify-content: space-between; gap: 8px; background: var(--fg); color: var(--bg); padding: 2px 8px; flex: none; }
@@ -109,7 +120,10 @@ body[data-theme="green"] .c-green.b { color: #7dffa0; }
 #ed-msg span { background: var(--fg); color: var(--bg); padding: 0 6px; }
 .ed-foot { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px 8px; flex: none; }
 .ed-foot[hidden] { display: none; }
-.ed-foot button { background: transparent; border: 1px solid var(--dim); border-radius: 4px; padding: 6px 10px; }
+.ed-foot button { background: transparent; border: 1px solid var(--dim); border-radius: 4px; padding: 6px 10px; min-height: 40px; touch-action: manipulation; }
+#editor [data-k="ctrlc"], #editor [data-k="ctrll"] { display: none; }
+body.compact .ed-foot { padding: 2px 8px; }
+body.compact #ed-msg:empty { min-height: 0; }
 .ed-foot b { background: var(--fg); color: var(--bg); padding: 0 3px; margin-right: 4px; }
 
 /* ---- effects ---- */
@@ -154,5 +168,6 @@ body.glitch #app { animation: shake .35s steps(3); }
 
 @media (prefers-reduced-motion: reduce) {
   .crt, #banner .big, #banner.show, .toast, body.glitch #app { animation: none !important; }
+  #xpbar { transition: none; }
 }
 @media (min-width: 700px) { :root { --fs: 15px; } }

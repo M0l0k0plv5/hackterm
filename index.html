@@ -19,7 +19,7 @@
 </head>
 <body data-theme="green">
   <div id="app">
-    <header id="hud" role="button" aria-label="Show current mission">
+    <header id="hud" role="button" tabindex="0" aria-label="Show current mission">
       <div class="logo">HACK<span>TERM</span></div>
       <div class="hud-mid">
         <div class="hud-row"><span id="rank">Script Kiddie</span><span id="xp">0 XP</span></div>
@@ -28,7 +28,7 @@
       <div id="mnum" class="hud-mission">01/43</div>
     </header>
 
-    <main id="term">
+    <main id="term" aria-label="Terminal">
       <div id="out"></div>
       <div id="line"><span id="prompt"></span><input id="cmd" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Enter a command"></div>
     </main>
@@ -70,16 +70,16 @@
     </nav>
   </div>
 
-  <div id="editor" hidden>
+  <div id="editor" role="dialog" aria-modal="true" aria-label="nano editor" hidden>
     <div class="ed-head"><span id="ed-ver">GNU nano 7.2</span><span id="ed-name"></span><span id="ed-mod"></span></div>
-    <textarea id="ed-text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
-    <div id="ed-msg"></div>
+    <textarea id="ed-text" aria-label="File content" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+    <div id="ed-msg" role="status"></div>
     <div class="ed-foot" id="ed-foot">
       <button data-e="save"><b>^O</b> Write Out</button>
       <button data-e="exit"><b>^X</b> Exit</button>
     </div>
     <div class="ed-foot" id="ed-ask" hidden>
-      <span>Save modified buffer?</span>
+      <span role="alert">Save modified buffer?</span>
       <button data-e="yes"><b>Y</b> Yes</button>
       <button data-e="no"><b>N</b> No</button>
       <button data-e="cancel"><b>^C</b> Cancel</button>
@@ -87,8 +87,8 @@
   </div>
 
   <canvas id="matrix" hidden></canvas>
-  <div id="banner" hidden></div>
-  <div id="toasts"></div>
+  <div id="banner" aria-hidden="true" hidden></div>
+  <div id="toasts" aria-hidden="true"></div>
   <div class="crt" aria-hidden="true"></div>
   <div id="sr" class="sr-only" role="status" aria-live="polite"></div>
 

@@ -52,6 +52,7 @@ Key commands to get started:
   hint       get a hint for the mission
   help       overview of all commands
   man <cmd>  manual for a command
+  practice   repeat what you have learned
 
 Good luck. Trust no one. Read the logs.
 `;
@@ -143,7 +144,7 @@ export const initialProcs = () => [
 ];
 
 export const HOSTS = {
-  localhost: '127.0.0.1', box: '127.0.1.1', '127.0.0.1': '127.0.0.1',
+  localhost: '127.0.0.1', box: '127.0.1.1', '127.0.0.1': '127.0.0.1', '127.0.1.1': '127.0.1.1',
   'darknode.local': '10.0.0.66', '10.0.0.66': '10.0.0.66',
   'example.com': '93.184.215.14', 'google.com': '142.250.185.78',
   '8.8.8.8': '8.8.8.8', '1.1.1.1': '1.1.1.1', 'kernel.org': '139.178.84.217',
@@ -195,7 +196,7 @@ export const MAN = {
   base64: ['base64 [-d] [FILE]', 'Encodes/decodes Base64.', ['echo secret | base64', 'base64 -d downloads/payload.b64'], 'Text'],
   seq: ['seq [FIRST [STEP]] LAST', 'Prints sequences of numbers.', ['seq 5', 'seq 2 2 10'], 'Text'],
   bc: ['bc', 'Calculator; reads expressions from stdin.', ['echo "6*7" | bc'], 'Text'],
-  find: ['find [PATH] [-name PAT] [-type f|d] [-maxdepth N] [-exec CMD {} \;]', 'Searches for files in the directory tree.', ['find . -name "*.txt"', 'find / -name "*.key" 2>/dev/null', 'find . -type d'], 'Searching'],
+  find: ['find [PATH] [-name PAT] [-type f|d] [-maxdepth N] [-exec CMD {} \\;]', 'Searches for files in the directory tree.', ['find . -name "*.txt"', 'find / -name "*.key" 2>/dev/null', 'find . -type d'], 'Searching'],
   which: ['which CMD...', 'Shows the path of a program.', ['which ls'], 'Searching'],
   type: ['type CMD...', 'Shows what a command is (alias, builtin, program).', ['type cd', 'type ll'], 'Searching'],
   chmod: ['chmod [-R] MODE FILE...', 'Changes permissions. Octal (755) or symbolic (u+x, go-w).', ['chmod +x script.sh', 'chmod 600 secret.txt'], 'Permissions'],
@@ -239,7 +240,7 @@ export const MAN = {
   dirname: ['dirname PATH', 'Strips the file name.', ['dirname /etc/passwd'], 'Shell'],
   realpath: ['realpath PATH', 'Shows the absolute path.', ['realpath ../x'], 'Shell'],
   mission: ['mission', 'Shows the current mission.', [], 'Game'],
-  hint: ['hint', 'Gives a hint for the current mission.', [], 'Game'],
+  hint: ['hint', 'Gives a hint for the current mission or practice task.', [], 'Game'],
   missions: ['missions', 'List of all missions and chapters.', [], 'Game'],
   stats: ['stats', 'Rank, XP and achievements.', [], 'Game'],
   theme: ['theme [green|amber|cyan|red|mono]', 'Changes the color scheme.', ['theme amber'], 'Game'],

@@ -12,6 +12,7 @@ const MSG = {
   ELOOP: 'Too many levels of symbolic links',
   EINVAL: 'Invalid argument',
   EPERM: 'Operation not permitted',
+  ENOSPC: 'No space left on device',
 };
 
 export class FsError extends Error {
@@ -41,6 +42,9 @@ export const parentPath = p => { const i = p.lastIndexOf('/'); return i <= 0 ? '
 export const baseName = p => p.slice(p.lastIndexOf('/') + 1);
 
 const enc = new TextEncoder();
+
+// Largest file. The whole disk has to fit into localStorage, and `cat a >> a` in a loop doubles a file each time.
+const MAX_FILE = 4000000;
 
 // Directory children are keyed by user-chosen names, so names like "__proto__" or
 // "constructor" must never hit Object.prototype: read only own keys, define on write.
@@ -107,21 +111,25 @@ export class VFS {
     const n = this.lookup(path);
     if (n.t === 'd') fail('EISDIR');
     if (!this.can(n, 'r')) fail('EACCES');
+    // A finite piece of the endless random stream, enough for `tr -dc a-z < /dev/urandom | head -c 16`.
+    if (/^\/dev\/u?random$/.test(path)) return Array.from({ length: 16384 }, () => String.fromCharCode(Math.floor(Math.random() * 256))).join('');
     return n.d;
   }
 
   writeFile(path, data, append = false) {
-    if (path === '/dev/null') return;
+    if (/^\/dev\/(null|zero|u?random|tty)$/.test(path)) return;
     const { dir, name } = this.parent(path);
     let n = child(dir, name);
     if (n && n.t === 'l') n = this.lookup(path);
     if (n) {
       if (n.t === 'd') fail('EISDIR');
       if (!this.can(n, 'w')) fail('EACCES');
+      if (data.length + (append ? n.d.length : 0) > MAX_FILE) fail('ENOSPC');
       n.d = append ? n.d + data : data;
       n.mt = now();
     } else {
       if (!this.can(dir, 'w')) fail('EACCES');
+      if (data.length > MAX_FILE) fail('ENOSPC');
       setChild(dir, name, this.node('f', { d: data }, 0o666 & ~this.umask));
       dir.mt = now();
     }
